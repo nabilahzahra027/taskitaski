@@ -6,8 +6,9 @@
 
 const SUPABASE_URL = 'https://hhodjozkliqcvpgwgkyd.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_fqUQiz7JRKQ7Xj7_Ks-Xxw_dOZEyals';
-const SUPABASE_PROJECT_ID = 'default';
+const DEFAULT_PROJECT_ID = 'default';
 
+const ACTIVE_PROJECT_KEY = 'taskitaski_active_project_v1';
 const DEVICE_USER_KEY = 'taskitaski_device_user_v1';
 const ONBOARD_KEY = 'taskitaski_onboarded_v1';
 const CHECKER_TIMEOUT_MS = 24 * 60 * 60 * 1000; // 24 jam
@@ -47,12 +48,16 @@ const ONBOARDING_SLIDES = [
 ];
 
 let state = null;
+let projectsList = [];
+let activeProjectId = DEFAULT_PROJECT_ID;
 let uiState = {
   activeTab: 'beranda', // 'beranda' | 'tugas' | 'giliran' | 'dashboard' | 'buat-proyek'
   taskFilter: 'semua', // 'semua' | 'saya' | 'cek' | 'bantuan'
   editingMemberId: null,
+  editingTaskId: null,
   onboardingStep: 0,
-  colekTaskId: null
+  colekTaskId: null,
+  loading: true
 };
 
 const syncState = {
@@ -465,9 +470,39 @@ function mapDbToState(projectRow, memberRows, taskRows) {
   };
 }
 
-function mapProjectToDb(shared) {
+function getInitialProjectId() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const fromUrl = params.get('project');
+    if (fromUrl && fromUrl.trim()) return fromUrl.trim();
+  } catch (_) {}
+  const fromSession = sessionStorage.getItem(ACTIVE_PROJECT_KEY);
+  if (fromSession && fromSession.trim()) return fromSession.trim();
+  return DEFAULT_PROJECT_ID;
+}
+
+function setActiveProjectId(projectId) {
+  activeProjectId = projectId || DEFAULT_PROJECT_ID;
+  sessionStorage.setItem(ACTIVE_PROJECT_KEY, activeProjectId);
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.set('project', activeProjectId);
+    window.history.replaceState({}, '', url.toString());
+  } catch (_) {}
+}
+
+function shuffleArray(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function mapProjectToDb(shared, projectId = activeProjectId) {
   return {
-    id: SUPABASE_PROJECT_ID,
+    id: projectId,
     name: shared.project.name,
     deadline: toIsoOrNull(shared.project.deadline) || new Date().toISOString(),
     leader_id: shared.project.leaderId,
@@ -478,20 +513,20 @@ function mapProjectToDb(shared) {
   };
 }
 
-function mapMemberToDb(member, index) {
+function mapMemberToDb(member, index, projectId = activeProjectId) {
   return {
     id: member.id,
-    project_id: SUPABASE_PROJECT_ID,
+    project_id: projectId,
     name: member.name,
     whatsapp: member.whatsapp || '',
     sort_order: index
   };
 }
 
-function mapTaskToDb(task, index) {
+function mapTaskToDb(task, index, projectId = activeProjectId) {
   return {
     id: task.id,
-    project_id: SUPABASE_PROJECT_ID,
+    project_id: projectId,
     title: task.title,
     weight: Number(task.weight) || 5,
     deadline: toIsoOrNull(task.deadline) || new Date().toISOString(),
@@ -517,12 +552,51 @@ function mapTaskToDb(task, index) {
   };
 }
 
-async function fetchStateFromSupabase() {
+async function fetchProjectsDirectory() {
+  if (!supabaseClient) return [];
+  const [projRes, memRes, taskRes] = await Promise.all([
+    supabaseClient.from('projects').select('*').order('updated_at', { ascending: false }),
+    supabaseClient.from('members').select('id, project_id'),
+    supabaseClient.from('tasks').select('id, project_id, status')
+  ]);
+
+  if (projRes.error) throw projRes.error;
+  if (memRes.error) throw memRes.error;
+  if (taskRes.error) throw taskRes.error;
+
+  const memberCounts = {};
+  (memRes.data || []).forEach((m) => {
+    memberCounts[m.project_id] = (memberCounts[m.project_id] || 0) + 1;
+  });
+
+  const taskStats = {};
+  (taskRes.data || []).forEach((t) => {
+    if (!taskStats[t.project_id]) taskStats[t.project_id] = { total: 0, approved: 0 };
+    taskStats[t.project_id].total += 1;
+    if (t.status === 'disetujui') taskStats[t.project_id].approved += 1;
+  });
+
+  return (projRes.data || []).map((p) => {
+    const ts = taskStats[p.id] || { total: 0, approved: 0 };
+    return {
+      id: p.id,
+      name: p.name,
+      deadline: toMsOrNull(p.deadline) ?? Date.now(),
+      leaderId: p.leader_id,
+      round: Number(p.round) || 1,
+      memberCount: memberCounts[p.id] || 0,
+      taskCount: ts.total,
+      approvedCount: ts.approved
+    };
+  });
+}
+
+async function fetchStateFromSupabase(projectId = activeProjectId) {
   if (!supabaseClient) return null;
   const [projRes, memRes, taskRes] = await Promise.all([
-    supabaseClient.from('projects').select('*').eq('id', SUPABASE_PROJECT_ID).maybeSingle(),
-    supabaseClient.from('members').select('*').eq('project_id', SUPABASE_PROJECT_ID).order('sort_order', { ascending: true }),
-    supabaseClient.from('tasks').select('*').eq('project_id', SUPABASE_PROJECT_ID).order('sort_order', { ascending: true })
+    supabaseClient.from('projects').select('*').eq('id', projectId).maybeSingle(),
+    supabaseClient.from('members').select('*').eq('project_id', projectId).order('sort_order', { ascending: true }),
+    supabaseClient.from('tasks').select('*').eq('project_id', projectId).order('sort_order', { ascending: true })
   ]);
 
   if (projRes.error) throw projRes.error;
@@ -533,21 +607,21 @@ async function fetchStateFromSupabase() {
   return mapDbToState(projRes.data, memRes.data, taskRes.data);
 }
 
-async function pushStateToSupabase(shared) {
+async function pushStateToSupabase(shared, projectId = activeProjectId) {
   if (!supabaseClient) return;
   syncState.saving = true;
   syncState.lastWriteAt = Date.now();
   updateSyncIndicator();
 
   try {
-    const projectPayload = mapProjectToDb(shared);
+    const projectPayload = mapProjectToDb(shared, projectId);
     const { error: projErr } = await supabaseClient.from('projects').upsert(projectPayload, { onConflict: 'id' });
     if (projErr) throw projErr;
 
     const { data: existingMembers, error: exMemErr } = await supabaseClient
       .from('members')
       .select('id')
-      .eq('project_id', SUPABASE_PROJECT_ID);
+      .eq('project_id', projectId);
     if (exMemErr) throw exMemErr;
 
     const currentMemberIds = new Set(shared.members.map((m) => m.id));
@@ -556,13 +630,13 @@ async function pushStateToSupabase(shared) {
       const { error: delMemErr } = await supabaseClient
         .from('members')
         .delete()
-        .eq('project_id', SUPABASE_PROJECT_ID)
+        .eq('project_id', projectId)
         .in('id', removedMemberIds);
       if (delMemErr) throw delMemErr;
     }
 
     if (shared.members.length > 0) {
-      const memberRows = shared.members.map((m, idx) => mapMemberToDb(m, idx));
+      const memberRows = shared.members.map((m, idx) => mapMemberToDb(m, idx, projectId));
       const { error: memErr } = await supabaseClient.from('members').upsert(memberRows, { onConflict: 'id' });
       if (memErr) throw memErr;
     }
@@ -570,7 +644,7 @@ async function pushStateToSupabase(shared) {
     const { data: existingTasks, error: exTaskErr } = await supabaseClient
       .from('tasks')
       .select('id')
-      .eq('project_id', SUPABASE_PROJECT_ID);
+      .eq('project_id', projectId);
     if (exTaskErr) throw exTaskErr;
 
     const currentTaskIds = new Set(shared.tasks.map((t) => t.id));
@@ -579,17 +653,18 @@ async function pushStateToSupabase(shared) {
       const { error: delTaskErr } = await supabaseClient
         .from('tasks')
         .delete()
-        .eq('project_id', SUPABASE_PROJECT_ID)
+        .eq('project_id', projectId)
         .in('id', removedTaskIds);
       if (delTaskErr) throw delTaskErr;
     }
 
     if (shared.tasks.length > 0) {
-      const taskRows = shared.tasks.map((t, idx) => mapTaskToDb(t, idx));
+      const taskRows = shared.tasks.map((t, idx) => mapTaskToDb(t, idx, projectId));
       const { error: taskErr } = await supabaseClient.from('tasks').upsert(taskRows, { onConflict: 'id' });
       if (taskErr) throw taskErr;
     }
 
+    projectsList = await fetchProjectsDirectory();
     syncState.supabaseConnected = true;
     syncState.lastWriteAt = Date.now();
   } catch (err) {
@@ -601,43 +676,77 @@ async function pushStateToSupabase(shared) {
   }
 }
 
-function enqueueSupabaseSync(shared) {
+function enqueueSupabaseSync(shared, projectId = activeProjectId) {
   const snapshot = JSON.parse(JSON.stringify(shared));
-  syncState.syncQueue = syncState.syncQueue.then(() => pushStateToSupabase(snapshot));
+  const targetProjectId = projectId;
+  syncState.syncQueue = syncState.syncQueue.then(() => pushStateToSupabase(snapshot, targetProjectId));
   return syncState.syncQueue;
 }
 
 function saveState(broadcast = true) {
-  if (!broadcast) return;
+  if (!broadcast || !state) return;
   const shared = getSharedPayload(state);
   if (syncState.channel) {
     try {
-      syncState.channel.postMessage({ type: 'state-update', shared });
+      syncState.channel.postMessage({ type: 'state-update', projectId: activeProjectId, shared });
     } catch (_) {}
   }
-  enqueueSupabaseSync(shared);
+  enqueueSupabaseSync(shared, activeProjectId);
 }
 
 async function loadStateFromSupabase() {
+  uiState.loading = true;
   try {
-    const loaded = await fetchStateFromSupabase();
-    if (loaded && loaded.project && Array.isArray(loaded.members) && Array.isArray(loaded.tasks)) {
-      state = loaded;
-      sessionStorage.setItem(DEVICE_USER_KEY, state.activeUserId);
-      syncState.supabaseConnected = true;
-    } else {
+    const requestedId = getInitialProjectId();
+    projectsList = await fetchProjectsDirectory();
+
+    if (projectsList.length === 0) {
+      setActiveProjectId(DEFAULT_PROJECT_ID);
       state = createDemoState();
       sessionStorage.setItem(DEVICE_USER_KEY, state.activeUserId);
-      await enqueueSupabaseSync(getSharedPayload(state));
+      await enqueueSupabaseSync(getSharedPayload(state), DEFAULT_PROJECT_ID);
+      projectsList = await fetchProjectsDirectory();
       syncState.supabaseConnected = true;
+    } else {
+      const match = projectsList.find((p) => p.id === requestedId) || projectsList[0];
+      setActiveProjectId(match.id);
+      const loaded = await fetchStateFromSupabase(match.id);
+      if (loaded) {
+        state = loaded;
+        sessionStorage.setItem(DEVICE_USER_KEY, state.activeUserId);
+        syncState.supabaseConnected = true;
+      }
     }
   } catch (err) {
     console.error('Gagal memuat data dari Supabase:', err);
     state = createDemoState();
     syncState.supabaseConnected = false;
     showToast('Koneksi Supabase gagal, menampilkan data demo sementara.');
+  } finally {
+    uiState.loading = false;
   }
   updateSyncIndicator();
+}
+
+async function switchProject(projectId) {
+  if (!projectId || projectId === activeProjectId) return;
+  try {
+    const loaded = await fetchStateFromSupabase(projectId);
+    if (!loaded) {
+      showToast('Proyek tidak ditemukan di database.');
+      return;
+    }
+    setActiveProjectId(projectId);
+    state = loaded;
+    uiState.editingMemberId = null;
+    uiState.editingTaskId = null;
+    subscribeSupabaseRealtime(true);
+    renderAll();
+    showToast(`Beralih ke proyek "${state.project.name}".`);
+  } catch (err) {
+    console.error('Gagal berpindah proyek:', err);
+    showToast('Gagal memuat proyek dari Supabase.');
+  }
 }
 
 function scheduleRealtimeRefresh() {
@@ -645,32 +754,42 @@ function scheduleRealtimeRefresh() {
   if (syncState.refreshTimer) clearTimeout(syncState.refreshTimer);
   syncState.refreshTimer = setTimeout(async () => {
     try {
-      const latest = await fetchStateFromSupabase();
+      const [dir, latest] = await Promise.all([
+        fetchProjectsDirectory(),
+        fetchStateFromSupabase(activeProjectId)
+      ]);
+      projectsList = dir;
       if (latest) {
         state = latest;
-        renderAll();
       }
+      renderAll();
     } catch (_) {}
   }, 250);
 }
 
-function subscribeSupabaseRealtime() {
-  if (!supabaseClient || syncState.realtimeChannel) return;
+function subscribeSupabaseRealtime(resubscribe = false) {
+  if (!supabaseClient) return;
+  if (syncState.realtimeChannel) {
+    if (!resubscribe) return;
+    supabaseClient.removeChannel(syncState.realtimeChannel);
+    syncState.realtimeChannel = null;
+    syncState.realtimeSubscribed = false;
+  }
   syncState.realtimeChannel = supabaseClient
-    .channel('taskitaski-db-changes')
+    .channel(`taskitaski-db-${activeProjectId}`)
     .on(
       'postgres_changes',
-      { event: '*', schema: 'public', table: 'projects', filter: `id=eq.${SUPABASE_PROJECT_ID}` },
+      { event: '*', schema: 'public', table: 'projects' },
       scheduleRealtimeRefresh
     )
     .on(
       'postgres_changes',
-      { event: '*', schema: 'public', table: 'members', filter: `project_id=eq.${SUPABASE_PROJECT_ID}` },
+      { event: '*', schema: 'public', table: 'members', filter: `project_id=eq.${activeProjectId}` },
       scheduleRealtimeRefresh
     )
     .on(
       'postgres_changes',
-      { event: '*', schema: 'public', table: 'tasks', filter: `project_id=eq.${SUPABASE_PROJECT_ID}` },
+      { event: '*', schema: 'public', table: 'tasks', filter: `project_id=eq.${activeProjectId}` },
       scheduleRealtimeRefresh
     )
     .subscribe((status) => {
@@ -713,31 +832,78 @@ function updateSyncIndicator() {
   }
 }
 
-function resetDemo() {
+async function resetDemo() {
+  setActiveProjectId(DEFAULT_PROJECT_ID);
   state = createDemoState();
   uiState.activeTab = 'beranda';
   uiState.taskFilter = 'semua';
   uiState.editingMemberId = null;
+  uiState.editingTaskId = null;
   setDeviceActiveUser(state.activeUserId);
-  saveState(true);
+  await enqueueSupabaseSync(getSharedPayload(state), DEFAULT_PROJECT_ID);
+  subscribeSupabaseRealtime(true);
   closeModal('profileModal');
   renderAll();
   showToast('Data demo berhasil dikembalikan ke awal.');
 }
 
-function startBlankProject() {
+async function createNewProject() {
   const now = Date.now();
-  const leader = getMemberById(state.project.leaderId) || state.members[0];
-  state.project.name = 'Proyek Baru';
-  state.project.deadline = now + 7 * 24 * 60 * 60 * 1000;
-  state.project.leaderId = leader.id;
-  state.tasks = [];
-  state.round = 1;
-  state.turnOrder = state.members.map((m) => m.id);
-  state.pickedInRound = [];
-  saveState(true);
+  const newProjectId = uid('proj');
+  const memberIdMap = {};
+  const clonedMembers = state.members.map((m) => {
+    const freshId = uid('m');
+    memberIdMap[m.id] = freshId;
+    return { id: freshId, name: m.name, whatsapp: m.whatsapp };
+  });
+  const newLeaderId = memberIdMap[state.activeUserId] || memberIdMap[state.project.leaderId] || clonedMembers[0]?.id;
+
+  const newState = {
+    project: {
+      name: `Proyek Baru ${projectsList.length + 1}`,
+      deadline: now + 7 * 24 * 60 * 60 * 1000,
+      leaderId: newLeaderId
+    },
+    members: clonedMembers,
+    tasks: [],
+    round: 1,
+    turnOrder: shuffleArray(clonedMembers.map((m) => m.id)),
+    pickedInRound: [],
+    activeUserId: newLeaderId
+  };
+
+  setActiveProjectId(newProjectId);
+  state = newState;
+  setDeviceActiveUser(newLeaderId);
+  uiState.editingMemberId = null;
+  uiState.editingTaskId = null;
+  await enqueueSupabaseSync(getSharedPayload(state), newProjectId);
+  subscribeSupabaseRealtime(true);
   renderAll();
-  showToast('Daftar tugas dikosongkan. Silakan isi detail proyek dan tugas.');
+  showToast('Proyek baru dibuat di Supabase. Silakan ubah nama dan tambahkan tugas.');
+}
+
+async function deleteCurrentProject() {
+  if (projectsList.length <= 1) {
+    showToast('Minimal harus ada 1 proyek aktif.');
+    return;
+  }
+  if (!supabaseClient) return;
+  const deletingId = activeProjectId;
+  const deletingName = state.project.name;
+  const { error } = await supabaseClient.from('projects').delete().eq('id', deletingId);
+  if (error) {
+    showToast('Gagal menghapus proyek dari Supabase.');
+    return;
+  }
+  projectsList = await fetchProjectsDirectory();
+  const nextProj = projectsList[0];
+  if (nextProj) {
+    await switchProject(nextProj.id);
+    uiState.activeTab = 'beranda';
+    renderAll();
+  }
+  showToast(`Proyek "${deletingName}" dihapus.`);
 }
 
 /* =========================================================
@@ -1195,13 +1361,27 @@ function executeColek(taskId) {
    9. AKSI KETUA (PROYEK, ANGGOTA, DAFTAR TUGAS)
    ========================================================= */
 
-function updateProject(name, deadlineStr) {
+function shuffleTurnOrder() {
+  if (state.round !== 1 || state.pickedInRound.length > 0) {
+    showToast('Urutan hanya bisa diacak sebelum ada tugas yang diambil di Putaran 1.');
+    return;
+  }
+  state.turnOrder = shuffleArray(state.members.map((m) => m.id));
+  saveState(true);
+  renderAll();
+  showToast('Urutan giliran Putaran 1 berhasil diacak.');
+}
+
+function updateProject(name, deadlineStr, leaderId) {
   if (!name.trim() || !deadlineStr) {
     showToast('Nama proyek dan deadline wajib diisi.');
     return;
   }
   state.project.name = name.trim();
   state.project.deadline = new Date(deadlineStr).getTime();
+  if (leaderId && state.members.some((m) => m.id === leaderId)) {
+    state.project.leaderId = leaderId;
+  }
   saveState(true);
   renderAll();
   showToast('Informasi proyek diperbarui.');
@@ -1268,40 +1448,51 @@ function deleteMember(memberId) {
   showToast('Anggota dihapus.');
 }
 
-function addTask(title, weight, deadlineStr) {
+function saveTaskForm(title, weight, deadlineStr) {
   if (!title.trim() || !deadlineStr) {
     showToast('Nama tugas dan deadline wajib diisi.');
     return;
   }
 
-  state.tasks.push({
-    id: uid('t'),
-    title: title.trim(),
-    weight: Number(weight),
-    deadline: new Date(deadlineStr).getTime(),
-    roundAssigned: null,
-    assigneeId: null,
-    status: 'belum',
-    proofLink: '',
-    submittedAt: null,
-    checkerId: null,
-    checkerAssignedAt: null,
-    approvedBy: null,
-    approvedAt: null,
-    revisionCount: 0,
-    revisionNote: '',
-    helpRequested: false,
-    helpNote: '',
-    helpCandidateId: null,
-    helperId: null,
-    helperConfirmed: false,
-    lastNudgeDate: null
-  });
+  if (uiState.editingTaskId) {
+    const existing = state.tasks.find((t) => t.id === uiState.editingTaskId);
+    if (existing && !existing.assigneeId) {
+      existing.title = title.trim();
+      existing.weight = Number(weight);
+      existing.deadline = new Date(deadlineStr).getTime();
+      showToast(`Tugas "${existing.title}" diperbarui.`);
+    }
+    uiState.editingTaskId = null;
+  } else {
+    state.tasks.push({
+      id: uid('t'),
+      title: title.trim(),
+      weight: Number(weight),
+      deadline: new Date(deadlineStr).getTime(),
+      roundAssigned: null,
+      assigneeId: null,
+      status: 'belum',
+      proofLink: '',
+      submittedAt: null,
+      checkerId: null,
+      checkerAssignedAt: null,
+      approvedBy: null,
+      approvedAt: null,
+      revisionCount: 0,
+      revisionNote: '',
+      helpRequested: false,
+      helpNote: '',
+      helpCandidateId: null,
+      helperId: null,
+      helperConfirmed: false,
+      lastNudgeDate: null
+    });
+    showToast(`Tugas "${title.trim()}" ditambahkan.`);
+  }
 
   syncRoundState();
   saveState(true);
   renderAll();
-  showToast(`Tugas "${title.trim()}" ditambahkan.`);
 }
 
 function deleteTask(taskId) {
@@ -1670,26 +1861,43 @@ function renderBeranda() {
           <div class="card-title-wrap">
             <div class="card-icon-box">${icon('folder', 'icon-sm')}</div>
             <div>
-              <h2 class="card-title">Daftar Proyek</h2>
-              <div class="card-subtitle">Proyek aktif kelompok saat ini</div>
+              <h2 class="card-title">Daftar Proyek (${projectsList.length || 1})</h2>
+              <div class="card-subtitle">Klik proyek untuk berpindah ruang kerja tim</div>
             </div>
           </div>
-          ${leader ? '<button type="button" class="btn btn-dark btn-sm" data-go-tab="buat-proyek">Buat Proyek</button>' : ''}
+          ${leader ? '<button type="button" class="btn btn-dark btn-sm" data-go-tab="buat-proyek">Kelola / Buat</button>' : ''}
         </div>
-        <div class="task-card">
-          <div class="task-card-top">
-            <div>
-              <h3 class="task-title">${escapeHtml(state.project.name)}</h3>
-              <div class="task-meta-row">
-                <span class="meta-item">${icon('clock', 'icon-xs')} ${formatDateTime(state.project.deadline)}</span>
-                <span class="meta-item">${icon('users', 'icon-xs')} ${state.members.length} anggota</span>
-              </div>
-            </div>
-            <span class="chip chip-blue">${progressPct}% Selesai</span>
-          </div>
-          <div class="progress-track">
-            <div class="progress-fill" style="width:${progressPct}%;"></div>
-          </div>
+        <div class="stack-sm">
+          ${(projectsList.length > 0
+            ? projectsList
+            : [{ id: activeProjectId, name: state.project.name, deadline: state.project.deadline, memberCount: state.members.length, taskCount: totalTasks, approvedCount }]
+          )
+            .map((p) => {
+              const isCurrent = p.id === activeProjectId;
+              const pct = p.taskCount > 0 ? Math.round((p.approvedCount / p.taskCount) * 100) : 0;
+              return `
+                <div class="task-card" style="${isCurrent ? 'border-color: var(--blue); background: var(--blue-soft);' : ''}">
+                  <div class="task-card-top">
+                    <div>
+                      <h3 class="task-title">${escapeHtml(p.name)}</h3>
+                      <div class="task-meta-row">
+                        <span class="meta-item">${icon('clock', 'icon-xs')} ${formatDateTime(p.deadline)}</span>
+                        <span class="meta-item">${icon('users', 'icon-xs')} ${p.memberCount} anggota</span>
+                      </div>
+                    </div>
+                    ${
+                      isCurrent
+                        ? `<span class="chip chip-dark">Aktif · ${pct}%</span>`
+                        : `<button type="button" class="btn btn-outline btn-sm" data-switch-project="${escapeHtml(p.id)}">Buka (${pct}%)</button>`
+                    }
+                  </div>
+                  <div class="progress-track">
+                    <div class="progress-fill" style="width:${pct}%;"></div>
+                  </div>
+                </div>
+              `;
+            })
+            .join('')}
         </div>
       </section>
 
@@ -1743,7 +1951,9 @@ function renderBuatProyek() {
   }
 
   const editingMember = uiState.editingMemberId ? getMemberById(uiState.editingMemberId) : null;
-  const defaultTaskDeadline = toDatetimeLocalValue(Date.now() + 3 * 24 * 60 * 60 * 1000);
+  const editingTask = uiState.editingTaskId ? state.tasks.find((t) => t.id === uiState.editingTaskId && !t.assigneeId) : null;
+  const defaultTaskDeadline = toDatetimeLocalValue(editingTask ? editingTask.deadline : Date.now() + 3 * 24 * 60 * 60 * 1000);
+  const editWeight = editingTask ? editingTask.weight : 10;
 
   return `
     <div class="page-hero">
@@ -1753,12 +1963,19 @@ function renderBuatProyek() {
           <span>Kembali ke Beranda</span>
         </button>
         <h1 class="page-title">Buat &amp; Kelola Proyek</h1>
-        <p class="page-subtitle">Atur informasi proyek, anggota kelompok dengan nomor WhatsApp, dan daftar tugas berbobot.</p>
+        <p class="page-subtitle">Atur informasi proyek, ketua, anggota kelompok, dan daftar tugas berbobot.</p>
       </div>
-      <button type="button" id="startBlankProjectBtn" class="btn btn-outline btn-sm">
-        ${icon('refresh', 'icon-xs')}
-        <span>Kosongkan Tugas (Proyek Baru)</span>
-      </button>
+      <div class="btn-group">
+        <button type="button" id="startBlankProjectBtn" class="btn btn-dark btn-sm">
+          ${icon('plus', 'icon-xs')}
+          <span>Proyek Baru</span>
+        </button>
+        ${
+          projectsList.length > 1
+            ? `<button type="button" id="deleteProjectBtn" class="btn btn-danger btn-sm">${icon('trash', 'icon-xs')} Hapus Proyek</button>`
+            : ''
+        }
+      </div>
     </div>
 
     <div class="grid-2">
@@ -1769,7 +1986,7 @@ function renderBuatProyek() {
             <div class="card-icon-box">${icon('folder', 'icon-sm')}</div>
             <div>
               <h2 class="card-title">Detail Proyek</h2>
-              <div class="card-subtitle">Nama proyek dan batas waktu pengumpulan</div>
+              <div class="card-subtitle">Nama proyek, ketua, dan batas waktu pengumpulan</div>
             </div>
           </div>
         </div>
@@ -1778,9 +1995,19 @@ function renderBuatProyek() {
             <label for="projectNameInput">Nama Proyek</label>
             <input id="projectNameInput" class="input" type="text" value="${escapeHtml(state.project.name)}" required />
           </div>
-          <div class="field">
-            <label for="projectDeadlineInput">Deadline Proyek</label>
-            <input id="projectDeadlineInput" class="input" type="datetime-local" value="${toDatetimeLocalValue(state.project.deadline)}" required />
+          <div class="form-row">
+            <div class="field">
+              <label for="projectDeadlineInput">Deadline Proyek</label>
+              <input id="projectDeadlineInput" class="input" type="datetime-local" value="${toDatetimeLocalValue(state.project.deadline)}" required />
+            </div>
+            <div class="field">
+              <label for="projectLeaderSelect">Ketua Kelompok</label>
+              <select id="projectLeaderSelect" class="select">
+                ${state.members
+                  .map((m) => `<option value="${escapeHtml(m.id)}" ${m.id === state.project.leaderId ? 'selected' : ''}>${escapeHtml(m.name)}</option>`)
+                  .join('')}
+              </select>
+            </div>
           </div>
           <div>
             <button type="submit" class="btn btn-dark">Simpan Proyek</button>
@@ -1844,13 +2071,13 @@ function renderBuatProyek() {
       </section>
     </div>
 
-    <!-- Tambah Tugas -->
+    <!-- Tambah / Edit Tugas -->
     <section class="card card-tint">
       <div class="card-header">
         <div class="card-title-wrap">
           <div class="card-icon-box">${icon('tasks', 'icon-sm')}</div>
           <div>
-            <h2 class="card-title">Isi Tugas Kelompok</h2>
+            <h2 class="card-title">${editingTask ? 'Ubah Tugas Kelompok' : 'Isi Tugas Kelompok'}</h2>
             <div class="card-subtitle">Pilih bobot Ringan (5), Sedang (10), atau Berat (20)</div>
           </div>
         </div>
@@ -1859,7 +2086,7 @@ function renderBuatProyek() {
         <div class="form-row">
           <div class="field">
             <label for="taskTitleInput">Nama Tugas</label>
-            <input id="taskTitleInput" class="input" type="text" placeholder="Contoh: Analisis Kompetitor" required />
+            <input id="taskTitleInput" class="input" type="text" placeholder="Contoh: Analisis Kompetitor" value="${escapeHtml(editingTask?.title || '')}" required />
           </div>
           <div class="field">
             <label for="taskDeadlineInput">Deadline Tugas</label>
@@ -1870,24 +2097,25 @@ function renderBuatProyek() {
           <label>Bobot Tugas</label>
           <div class="weight-pills">
             <div class="weight-option">
-              <input type="radio" name="taskWeightRadio" id="weight5" value="5" />
+              <input type="radio" name="taskWeightRadio" id="weight5" value="5" ${editWeight === 5 ? 'checked' : ''} />
               <label for="weight5"><strong>Ringan</strong><span>5 Poin</span></label>
             </div>
             <div class="weight-option">
-              <input type="radio" name="taskWeightRadio" id="weight10" value="10" checked />
+              <input type="radio" name="taskWeightRadio" id="weight10" value="10" ${editWeight === 10 ? 'checked' : ''} />
               <label for="weight10"><strong>Sedang</strong><span>10 Poin</span></label>
             </div>
             <div class="weight-option">
-              <input type="radio" name="taskWeightRadio" id="weight20" value="20" />
+              <input type="radio" name="taskWeightRadio" id="weight20" value="20" ${editWeight === 20 ? 'checked' : ''} />
               <label for="weight20"><strong>Berat</strong><span>20 Poin</span></label>
             </div>
           </div>
         </div>
-        <div>
+        <div class="btn-group">
           <button type="submit" class="btn btn-dark">
-            ${icon('plus', 'icon-xs')}
-            <span>Tambah Tugas</span>
+            ${icon(editingTask ? 'check' : 'plus', 'icon-xs')}
+            <span>${editingTask ? 'Simpan Perubahan Tugas' : 'Tambah Tugas'}</span>
           </button>
+          ${editingTask ? '<button type="button" id="cancelEditTask" class="btn btn-outline">Batal</button>' : ''}
         </div>
       </form>
     </section>
@@ -1896,7 +2124,7 @@ function renderBuatProyek() {
     <section class="card">
       <div class="card-header">
         <h2 class="card-title">Tugas Terdaftar (${state.tasks.length})</h2>
-        <span class="card-subtitle">Tugas yang belum diambil masih dapat dihapus</span>
+        <span class="card-subtitle">Tugas yang belum diambil masih dapat diubah atau dihapus</span>
       </div>
       ${
         state.tasks.length === 0
@@ -1918,10 +2146,11 @@ function renderBuatProyek() {
                           <span class="meta-item">${icon('clock', 'icon-xs')} ${formatDateTime(t.deadline)}</span>
                         </div>
                       </div>
-                      <div>
+                      <div class="btn-group">
                         ${
                           !t.assigneeId
-                            ? `<button type="button" class="btn btn-danger btn-sm" data-delete-task="${t.id}">${icon('trash', 'icon-xs')} Hapus</button>`
+                            ? `<button type="button" class="btn btn-outline btn-sm" data-edit-task="${t.id}">${icon('edit', 'icon-xs')} Ubah</button>
+                               <button type="button" class="btn btn-danger btn-sm" data-delete-task="${t.id}">${icon('trash', 'icon-xs')} Hapus</button>`
                             : '<span class="muted">Sudah berjalan</span>'
                         }
                       </div>
@@ -2390,6 +2619,11 @@ function renderGiliranPilih() {
             <div class="card-subtitle">Status pengambilan tugas pada Putaran ${state.round}</div>
           </div>
         </div>
+        ${
+          isLeader(state.activeUserId) && state.round === 1 && state.pickedInRound.length === 0
+            ? `<button type="button" id="shuffleTurnBtn" class="btn btn-outline btn-sm">${icon('refresh', 'icon-xs')} Acak Urutan</button>`
+            : ''
+        }
       </div>
       ${turnBannerHtml}
     </section>
@@ -2588,6 +2822,16 @@ function renderDashboard() {
 
 function renderMainContent() {
   const main = document.getElementById('mainContent');
+  if (uiState.loading || !state) {
+    main.innerHTML = `
+      <section class="card empty-state">
+        <img src="mascot-standing.svg" alt="Memuat TaskiTaski" class="mascot-md" />
+        <h3>Menghubungkan ke Supabase...</h3>
+        <p>Mengambil data proyek, anggota, dan tugas terbaru dari database.</p>
+      </section>
+    `;
+    return;
+  }
   if (uiState.activeTab === 'buat-proyek') {
     main.innerHTML = renderBuatProyek();
   } else if (uiState.activeTab === 'tugas') {
@@ -2630,7 +2874,21 @@ function attachDynamicEventListeners() {
 
   const blankBtn = document.getElementById('startBlankProjectBtn');
   if (blankBtn) {
-    blankBtn.addEventListener('click', startBlankProject);
+    blankBtn.addEventListener('click', createNewProject);
+  }
+
+  const deleteProjBtn = document.getElementById('deleteProjectBtn');
+  if (deleteProjBtn) {
+    deleteProjBtn.addEventListener('click', deleteCurrentProject);
+  }
+
+  document.querySelectorAll('[data-switch-project]').forEach((btn) => {
+    btn.addEventListener('click', () => switchProject(btn.dataset.switchProject));
+  });
+
+  const shuffleBtn = document.getElementById('shuffleTurnBtn');
+  if (shuffleBtn) {
+    shuffleBtn.addEventListener('click', shuffleTurnOrder);
   }
 
   const projectForm = document.getElementById('projectForm');
@@ -2639,7 +2897,8 @@ function attachDynamicEventListeners() {
       e.preventDefault();
       updateProject(
         document.getElementById('projectNameInput').value,
-        document.getElementById('projectDeadlineInput').value
+        document.getElementById('projectDeadlineInput').value,
+        document.getElementById('projectLeaderSelect')?.value
       );
     });
   }
@@ -2679,13 +2938,29 @@ function attachDynamicEventListeners() {
     taskForm.addEventListener('submit', (e) => {
       e.preventDefault();
       const selectedWeight = document.querySelector('input[name="taskWeightRadio"]:checked')?.value || '10';
-      addTask(
+      saveTaskForm(
         document.getElementById('taskTitleInput').value,
         selectedWeight,
         document.getElementById('taskDeadlineInput').value
       );
     });
   }
+
+  const cancelEditTaskBtn = document.getElementById('cancelEditTask');
+  if (cancelEditTaskBtn) {
+    cancelEditTaskBtn.addEventListener('click', () => {
+      uiState.editingTaskId = null;
+      renderMainContent();
+    });
+  }
+
+  document.querySelectorAll('[data-edit-task]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      uiState.editingTaskId = btn.dataset.editTask;
+      renderMainContent();
+      document.getElementById('taskTitleInput')?.focus();
+    });
+  });
 
   document.querySelectorAll('[data-delete-task]').forEach((btn) => {
     btn.addEventListener('click', () => deleteTask(btn.dataset.deleteTask));
@@ -2743,6 +3018,11 @@ function attachDynamicEventListeners() {
 }
 
 function renderAll() {
+  if (!state) {
+    renderBottomNav();
+    renderMainContent();
+    return;
+  }
   checkExpiredCheckers();
   syncRoundState();
   renderHeader();
@@ -2755,13 +3035,12 @@ function renderAll() {
    ========================================================= */
 
 document.addEventListener('DOMContentLoaded', async () => {
-  state = createDemoState();
-  renderAll();
+  renderMainContent();
   startSplashAndOnboarding(false);
 
   await loadStateFromSupabase();
   renderAll();
-  subscribeSupabaseRealtime();
+  subscribeSupabaseRealtime(true);
   initServerSync();
 
   document.getElementById('splashContinueBtn').addEventListener('click', enterOnboarding);
