@@ -1,13 +1,21 @@
 /* =========================================================
    TaskiTaski — Logika Aplikasi Pembagian Tugas Kelompok
-   Mendukung Mode Lokal (localStorage + BroadcastChannel)
-   dan Sinkronisasi 2 Arah Real-Time (Server Wi-Fi / LAN)
+   Terhubung ke Database Supabase (PostgreSQL + Realtime)
+   serta Mendukung BroadcastChannel & Server LAN Opsional
    ========================================================= */
 
-const STORAGE_KEY = 'taskitaski_state_v1';
+const SUPABASE_URL = 'https://hhodjozkliqcvpgwgkyd.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_fqUQiz7JRKQ7Xj7_Ks-Xxw_dOZEyals';
+const SUPABASE_PROJECT_ID = 'default';
+
 const DEVICE_USER_KEY = 'taskitaski_device_user_v1';
 const ONBOARD_KEY = 'taskitaski_onboarded_v1';
 const CHECKER_TIMEOUT_MS = 24 * 60 * 60 * 1000; // 24 jam
+
+const supabaseClient =
+  typeof window !== 'undefined' && window.supabase
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
+    : null;
 
 const WEIGHT_OPTIONS = {
   5: { label: 'Ringan', badgeClass: 'badge-ringan', points: 5 },
@@ -48,11 +56,15 @@ let uiState = {
 };
 
 const syncState = {
+  supabaseConnected: false,
+  realtimeSubscribed: false,
+  realtimeChannel: null,
+  refreshTimer: null,
+  lastWriteAt: 0,
+  syncQueue: Promise.resolve(),
   serverAvailable: false,
-  version: 0,
   serverUrl: '',
   lanUrls: [],
-  pollTimer: null,
   saving: false,
   channel: typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('taskitaski_sync_v1') : null
 };
@@ -379,12 +391,11 @@ function applySharedPayload(shared) {
     pickedInRound: Array.isArray(shared.pickedInRound) ? shared.pickedInRound : [],
     activeUserId: currentActiveId
   };
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   return true;
 }
 
 function getDeviceActiveUserId(targetState = state) {
-  const saved = localStorage.getItem(DEVICE_USER_KEY);
+  const saved = sessionStorage.getItem(DEVICE_USER_KEY);
   if (saved && targetState?.members?.some((m) => m.id === saved)) {
     return saved;
   }
@@ -393,48 +404,279 @@ function getDeviceActiveUserId(targetState = state) {
 
 function setDeviceActiveUser(memberId) {
   state.activeUserId = memberId;
-  localStorage.setItem(DEVICE_USER_KEY, memberId);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  sessionStorage.setItem(DEVICE_USER_KEY, memberId);
+}
+
+function toIsoOrNull(ts) {
+  if (!ts) return null;
+  const d = new Date(ts);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+function toMsOrNull(iso) {
+  if (!iso) return null;
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+function mapDbToState(projectRow, memberRows, taskRows) {
+  const members = (memberRows || []).map((m) => ({
+    id: m.id,
+    name: m.name,
+    whatsapp: m.whatsapp || ''
+  }));
+
+  const tasks = (taskRows || []).map((t) => ({
+    id: t.id,
+    title: t.title,
+    weight: Number(t.weight) || 5,
+    deadline: toMsOrNull(t.deadline) ?? Date.now(),
+    roundAssigned: t.round_assigned ?? null,
+    assigneeId: t.assignee_id ?? null,
+    status: t.status || 'belum',
+    proofLink: t.proof_link || '',
+    submittedAt: toMsOrNull(t.submitted_at),
+    checkerId: t.checker_id ?? null,
+    checkerAssignedAt: toMsOrNull(t.checker_assigned_at),
+    approvedBy: t.approved_by ?? null,
+    approvedAt: toMsOrNull(t.approved_at),
+    revisionCount: Number(t.revision_count) || 0,
+    revisionNote: t.revision_note || '',
+    helpRequested: Boolean(t.help_requested),
+    helpNote: t.help_note || '',
+    helpCandidateId: t.help_candidate_id ?? null,
+    helperId: t.helper_id ?? null,
+    helperConfirmed: Boolean(t.helper_confirmed),
+    lastNudgeDate: t.last_nudge_date ?? null
+  }));
+
+  return {
+    project: {
+      name: projectRow.name,
+      deadline: toMsOrNull(projectRow.deadline) ?? Date.now(),
+      leaderId: projectRow.leader_id
+    },
+    members,
+    tasks,
+    round: Number(projectRow.round) || 1,
+    turnOrder: Array.isArray(projectRow.turn_order) ? projectRow.turn_order : [],
+    pickedInRound: Array.isArray(projectRow.picked_in_round) ? projectRow.picked_in_round : [],
+    activeUserId: getDeviceActiveUserId({ members, project: { leaderId: projectRow.leader_id } })
+  };
+}
+
+function mapProjectToDb(shared) {
+  return {
+    id: SUPABASE_PROJECT_ID,
+    name: shared.project.name,
+    deadline: toIsoOrNull(shared.project.deadline) || new Date().toISOString(),
+    leader_id: shared.project.leaderId,
+    round: Number(shared.round) || 1,
+    turn_order: Array.isArray(shared.turnOrder) ? shared.turnOrder : [],
+    picked_in_round: Array.isArray(shared.pickedInRound) ? shared.pickedInRound : [],
+    updated_at: new Date().toISOString()
+  };
+}
+
+function mapMemberToDb(member, index) {
+  return {
+    id: member.id,
+    project_id: SUPABASE_PROJECT_ID,
+    name: member.name,
+    whatsapp: member.whatsapp || '',
+    sort_order: index
+  };
+}
+
+function mapTaskToDb(task, index) {
+  return {
+    id: task.id,
+    project_id: SUPABASE_PROJECT_ID,
+    title: task.title,
+    weight: Number(task.weight) || 5,
+    deadline: toIsoOrNull(task.deadline) || new Date().toISOString(),
+    round_assigned: task.roundAssigned ?? null,
+    assignee_id: task.assigneeId ?? null,
+    status: task.status || 'belum',
+    proof_link: task.proofLink || '',
+    submitted_at: toIsoOrNull(task.submittedAt),
+    checker_id: task.checkerId ?? null,
+    checker_assigned_at: toIsoOrNull(task.checkerAssignedAt),
+    approved_by: task.approvedBy ?? null,
+    approved_at: toIsoOrNull(task.approvedAt),
+    revision_count: Number(task.revisionCount) || 0,
+    revision_note: task.revisionNote || '',
+    help_requested: Boolean(task.helpRequested),
+    help_note: task.helpNote || '',
+    help_candidate_id: task.helpCandidateId ?? null,
+    helper_id: task.helperId ?? null,
+    helper_confirmed: Boolean(task.helperConfirmed),
+    last_nudge_date: task.lastNudgeDate ?? null,
+    sort_order: index,
+    updated_at: new Date().toISOString()
+  };
+}
+
+async function fetchStateFromSupabase() {
+  if (!supabaseClient) return null;
+  const [projRes, memRes, taskRes] = await Promise.all([
+    supabaseClient.from('projects').select('*').eq('id', SUPABASE_PROJECT_ID).maybeSingle(),
+    supabaseClient.from('members').select('*').eq('project_id', SUPABASE_PROJECT_ID).order('sort_order', { ascending: true }),
+    supabaseClient.from('tasks').select('*').eq('project_id', SUPABASE_PROJECT_ID).order('sort_order', { ascending: true })
+  ]);
+
+  if (projRes.error) throw projRes.error;
+  if (memRes.error) throw memRes.error;
+  if (taskRes.error) throw taskRes.error;
+
+  if (!projRes.data) return null;
+  return mapDbToState(projRes.data, memRes.data, taskRes.data);
+}
+
+async function pushStateToSupabase(shared) {
+  if (!supabaseClient) return;
+  syncState.saving = true;
+  syncState.lastWriteAt = Date.now();
+  updateSyncIndicator();
+
+  try {
+    const projectPayload = mapProjectToDb(shared);
+    const { error: projErr } = await supabaseClient.from('projects').upsert(projectPayload, { onConflict: 'id' });
+    if (projErr) throw projErr;
+
+    const { data: existingMembers, error: exMemErr } = await supabaseClient
+      .from('members')
+      .select('id')
+      .eq('project_id', SUPABASE_PROJECT_ID);
+    if (exMemErr) throw exMemErr;
+
+    const currentMemberIds = new Set(shared.members.map((m) => m.id));
+    const removedMemberIds = (existingMembers || []).map((m) => m.id).filter((id) => !currentMemberIds.has(id));
+    if (removedMemberIds.length > 0) {
+      const { error: delMemErr } = await supabaseClient
+        .from('members')
+        .delete()
+        .eq('project_id', SUPABASE_PROJECT_ID)
+        .in('id', removedMemberIds);
+      if (delMemErr) throw delMemErr;
+    }
+
+    if (shared.members.length > 0) {
+      const memberRows = shared.members.map((m, idx) => mapMemberToDb(m, idx));
+      const { error: memErr } = await supabaseClient.from('members').upsert(memberRows, { onConflict: 'id' });
+      if (memErr) throw memErr;
+    }
+
+    const { data: existingTasks, error: exTaskErr } = await supabaseClient
+      .from('tasks')
+      .select('id')
+      .eq('project_id', SUPABASE_PROJECT_ID);
+    if (exTaskErr) throw exTaskErr;
+
+    const currentTaskIds = new Set(shared.tasks.map((t) => t.id));
+    const removedTaskIds = (existingTasks || []).map((t) => t.id).filter((id) => !currentTaskIds.has(id));
+    if (removedTaskIds.length > 0) {
+      const { error: delTaskErr } = await supabaseClient
+        .from('tasks')
+        .delete()
+        .eq('project_id', SUPABASE_PROJECT_ID)
+        .in('id', removedTaskIds);
+      if (delTaskErr) throw delTaskErr;
+    }
+
+    if (shared.tasks.length > 0) {
+      const taskRows = shared.tasks.map((t, idx) => mapTaskToDb(t, idx));
+      const { error: taskErr } = await supabaseClient.from('tasks').upsert(taskRows, { onConflict: 'id' });
+      if (taskErr) throw taskErr;
+    }
+
+    syncState.supabaseConnected = true;
+    syncState.lastWriteAt = Date.now();
+  } catch (err) {
+    console.error('Gagal menyimpan ke Supabase:', err);
+    showToast('Gagal menyinkronkan ke Supabase. Periksa koneksi internet.');
+  } finally {
+    syncState.saving = false;
+    updateSyncIndicator();
+  }
+}
+
+function enqueueSupabaseSync(shared) {
+  const snapshot = JSON.parse(JSON.stringify(shared));
+  syncState.syncQueue = syncState.syncQueue.then(() => pushStateToSupabase(snapshot));
+  return syncState.syncQueue;
 }
 
 function saveState(broadcast = true) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   if (!broadcast) return;
-
   const shared = getSharedPayload(state);
   if (syncState.channel) {
     try {
       syncState.channel.postMessage({ type: 'state-update', shared });
     } catch (_) {}
   }
-  if (syncState.serverAvailable) {
-    pushStateToServer(shared);
-  }
+  enqueueSupabaseSync(shared);
 }
 
-function loadLocalState() {
+async function loadStateFromSupabase() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
+    const loaded = await fetchStateFromSupabase();
+    if (loaded && loaded.project && Array.isArray(loaded.members) && Array.isArray(loaded.tasks)) {
+      state = loaded;
+      sessionStorage.setItem(DEVICE_USER_KEY, state.activeUserId);
+      syncState.supabaseConnected = true;
+    } else {
       state = createDemoState();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      localStorage.setItem(DEVICE_USER_KEY, state.activeUserId);
-      return;
+      sessionStorage.setItem(DEVICE_USER_KEY, state.activeUserId);
+      await enqueueSupabaseSync(getSharedPayload(state));
+      syncState.supabaseConnected = true;
     }
-    const parsed = JSON.parse(raw);
-    if (!parsed || !parsed.project || !Array.isArray(parsed.members) || !Array.isArray(parsed.tasks)) {
-      state = createDemoState();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      localStorage.setItem(DEVICE_USER_KEY, state.activeUserId);
-      return;
-    }
-    state = parsed;
-    state.activeUserId = getDeviceActiveUserId(state);
-  } catch (_) {
+  } catch (err) {
+    console.error('Gagal memuat data dari Supabase:', err);
     state = createDemoState();
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    localStorage.setItem(DEVICE_USER_KEY, state.activeUserId);
+    syncState.supabaseConnected = false;
+    showToast('Koneksi Supabase gagal, menampilkan data demo sementara.');
   }
+  updateSyncIndicator();
+}
+
+function scheduleRealtimeRefresh() {
+  if (syncState.saving || Date.now() - syncState.lastWriteAt < 800) return;
+  if (syncState.refreshTimer) clearTimeout(syncState.refreshTimer);
+  syncState.refreshTimer = setTimeout(async () => {
+    try {
+      const latest = await fetchStateFromSupabase();
+      if (latest) {
+        state = latest;
+        renderAll();
+      }
+    } catch (_) {}
+  }, 250);
+}
+
+function subscribeSupabaseRealtime() {
+  if (!supabaseClient || syncState.realtimeChannel) return;
+  syncState.realtimeChannel = supabaseClient
+    .channel('taskitaski-db-changes')
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'projects', filter: `id=eq.${SUPABASE_PROJECT_ID}` },
+      scheduleRealtimeRefresh
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'members', filter: `project_id=eq.${SUPABASE_PROJECT_ID}` },
+      scheduleRealtimeRefresh
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'tasks', filter: `project_id=eq.${SUPABASE_PROJECT_ID}` },
+      scheduleRealtimeRefresh
+    )
+    .subscribe((status) => {
+      syncState.realtimeSubscribed = status === 'SUBSCRIBED';
+      updateSyncIndicator();
+    });
 }
 
 async function initServerSync() {
@@ -449,77 +691,25 @@ async function initServerSync() {
     syncState.serverAvailable = true;
     syncState.serverUrl = info.primaryUrl || window.location.origin;
     syncState.lanUrls = Array.isArray(info.lanUrls) ? info.lanUrls : [];
-
-    const stateRes = await fetch('/api/state', { cache: 'no-store' });
-    if (stateRes.ok) {
-      const payload = await stateRes.json();
-      if (payload && payload.shared && payload.version > 0) {
-        syncState.version = payload.version;
-        applySharedPayload(payload.shared);
-        renderAll();
-      } else {
-        await pushStateToServer(getSharedPayload(state));
-      }
-    }
-
-    startServerPolling();
   } catch (_) {
     syncState.serverAvailable = false;
   }
   updateSyncIndicator();
 }
 
-async function pushStateToServer(shared) {
-  if (!syncState.serverAvailable) return;
-  try {
-    syncState.saving = true;
-    const res = await fetch('/api/state', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ shared })
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (typeof data.version === 'number') {
-        syncState.version = data.version;
-      }
-    }
-  } catch (_) {
-    // Tetap aman dengan localStorage jika koneksi terputus sementara
-  } finally {
-    syncState.saving = false;
-  }
-}
-
-function startServerPolling() {
-  if (syncState.pollTimer) clearInterval(syncState.pollTimer);
-  syncState.pollTimer = setInterval(async () => {
-    if (syncState.saving || document.hidden) return;
-    try {
-      const res = await fetch(`/api/state?since=${syncState.version}`, { cache: 'no-store' });
-      if (!res.ok) return;
-      const data = await res.json();
-      if (data && data.changed && data.shared && typeof data.version === 'number') {
-        if (data.version > syncState.version) {
-          syncState.version = data.version;
-          applySharedPayload(data.shared);
-          renderAll();
-        }
-      }
-    } catch (_) {}
-  }, 1200);
-}
-
 function updateSyncIndicator() {
   const pill = document.getElementById('syncIndicator');
   const label = document.getElementById('syncLabel');
   if (!pill || !label) return;
-  if (syncState.serverAvailable) {
+  if (syncState.saving) {
     pill.classList.add('live');
-    label.textContent = 'Live 2 Arah';
+    label.textContent = 'Menyimpan...';
+  } else if (syncState.supabaseConnected) {
+    pill.classList.add('live');
+    label.textContent = syncState.realtimeSubscribed ? 'Supabase Live' : 'Supabase';
   } else {
     pill.classList.remove('live');
-    label.textContent = 'Lokal';
+    label.textContent = 'Offline';
   }
 }
 
@@ -1135,7 +1325,7 @@ function deleteTask(taskId) {
 let splashTimer = null;
 
 function startSplashAndOnboarding(force = false) {
-  if (!force && localStorage.getItem(ONBOARD_KEY) === '1') {
+  if (!force && sessionStorage.getItem(ONBOARD_KEY) === '1') {
     document.getElementById('splashScreen').classList.add('hidden');
     document.getElementById('onboardingScreen').classList.add('hidden');
     return;
@@ -1181,7 +1371,7 @@ function renderOnboardingSlide() {
 }
 
 function finishOnboarding() {
-  localStorage.setItem(ONBOARD_KEY, '1');
+  sessionStorage.setItem(ONBOARD_KEY, '1');
   document.getElementById('splashScreen').classList.add('hidden');
   document.getElementById('onboardingScreen').classList.add('hidden');
 }
@@ -1200,28 +1390,34 @@ function openProfileModal() {
   const body = document.getElementById('profileModalBody');
   const activeMember = getMemberById(state.activeUserId);
 
-  const syncSectionHtml = syncState.serverAvailable
+  const lanUrlsHtml = syncState.serverAvailable
+    ? `
+      <p class="muted" style="margin:6px 0 8px;">Buka alamat di bawah ini di browser HP (Wi-Fi yang sama) untuk menguji dari perangkat lain:</p>
+      <div class="stack-sm">
+        ${(syncState.lanUrls.length ? syncState.lanUrls : [syncState.serverUrl]).map((u) => `
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; background:#fff; padding:8px 10px; border-radius:10px; border:1px solid var(--border-line);">
+            <code style="font-size:0.8rem; word-break:break-all;">${escapeHtml(u)}</code>
+            <button type="button" class="btn btn-outline btn-sm" data-copy-url="${escapeHtml(u)}">${icon('copy', 'icon-xs')} Salin</button>
+          </div>
+        `).join('')}
+      </div>
+    `
+    : `<p class="muted" style="margin:4px 0 0;">Semua perubahan proyek, anggota, dan tugas tersimpan otomatis di database cloud Supabase.</p>`;
+
+  const syncSectionHtml = syncState.supabaseConnected
     ? `
       <div class="notice-box highlight-turn">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-          <strong>${icon('wifi', 'icon-xs')} Sinkronisasi 2 Arah Aktif</strong>
-          <span class="chip chip-blue">Real-time</span>
+          <strong>${icon('wifi', 'icon-xs')} Sinkronisasi Supabase Aktif</strong>
+          <span class="chip chip-blue">${syncState.realtimeSubscribed ? 'Real-time' : 'Cloud DB'}</span>
         </div>
-        <p class="muted" style="margin:6px 0 8px;">Buka alamat di bawah ini di browser HP (Wi-Fi yang sama) untuk berinteraksi 2 arah secara langsung:</p>
-        <div class="stack-sm">
-          ${(syncState.lanUrls.length ? syncState.lanUrls : [syncState.serverUrl]).map((u) => `
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; background:#fff; padding:8px 10px; border-radius:10px; border:1px solid var(--border-line);">
-              <code style="font-size:0.8rem; word-break:break-all;">${escapeHtml(u)}</code>
-              <button type="button" class="btn btn-outline btn-sm" data-copy-url="${escapeHtml(u)}">${icon('copy', 'icon-xs')} Salin</button>
-            </div>
-          `).join('')}
-        </div>
+        ${lanUrlsHtml}
       </div>
     `
     : `
       <div class="notice-box">
-        <strong>Mode Penyimpanan Lokal</strong>
-        <p class="muted" style="margin:4px 0 0;">Untuk sinkronisasi 2 arah antara HP dan laptop lewat Wi-Fi, jalankan file <code>Jalankan-TaskiTaski.bat</code> di folder aplikasi.</p>
+        <strong>Koneksi Supabase Terputus</strong>
+        <p class="muted" style="margin:4px 0 0;">Aplikasi belum berhasil terhubung ke database Supabase. Periksa koneksi internet Anda lalu muat ulang halaman.</p>
       </div>
     `;
 
@@ -2558,10 +2754,14 @@ function renderAll() {
    14. INISIALISASI APLIKASI
    ========================================================= */
 
-document.addEventListener('DOMContentLoaded', () => {
-  loadLocalState();
+document.addEventListener('DOMContentLoaded', async () => {
+  state = createDemoState();
   renderAll();
   startSplashAndOnboarding(false);
+
+  await loadStateFromSupabase();
+  renderAll();
+  subscribeSupabaseRealtime();
   initServerSync();
 
   document.getElementById('splashContinueBtn').addEventListener('click', enterOnboarding);
@@ -2602,16 +2802,6 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     };
   }
-
-  window.addEventListener('storage', (e) => {
-    if (e.key === STORAGE_KEY && e.newValue) {
-      try {
-        const parsed = JSON.parse(e.newValue);
-        applySharedPayload(getSharedPayload(parsed));
-        renderAll();
-      } catch (_) {}
-    }
-  });
 
   setInterval(() => {
     if (checkExpiredCheckers()) {
