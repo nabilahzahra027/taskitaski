@@ -51,59 +51,108 @@
     </div>
   </section>
 
-  <!-- 2b. Layar Login & Pilih/Buat Kelompok Sederhana -->
-  <section id="authScreen" class="auth-screen hidden" aria-label="Masuk ke TaskiTaski">
+  <!-- 2b. Layar Login & Register -->
+  <section id="authScreen" class="auth-screen hidden" aria-label="Masuk atau Daftar TaskiTaski">
     <div class="auth-card glass-card">
       <div class="onboarding-top">
         <div class="card-title-wrap">
           <img src="logo-icon.svg" alt="Ikon TaskiTaski" class="onboarding-mini-icon" />
           <strong style="font-size:0.95rem;">TaskiTaski</strong>
         </div>
-        <span class="chip chip-blue">Login Cepat</span>
+        <span class="chip chip-blue">Akun Tim</span>
       </div>
 
       <div>
-        <h1 class="onboarding-title" style="font-size:1.3rem;">Masuk &amp; Pilih Kelompok</h1>
-        <p class="muted" style="margin:4px 0 0;">Isi nama dan WhatsApp lalu gabung ke kelompok yang ada atau buat kelompok baru.</p>
+        <h1 id="authHeading" class="onboarding-title" style="font-size:1.3rem;">Masuk ke Akun</h1>
+        <p id="authSubheading" class="muted" style="margin:4px 0 0;">Masuk dengan username &amp; password, atau daftar akun baru.</p>
       </div>
 
-      <form id="authForm" class="form-grid">
+      <div class="auth-mode-tabs" role="tablist">
+        <button type="button" class="filter-pill active" data-auth-tab="login">Masuk</button>
+        <button type="button" class="filter-pill" data-auth-tab="register">Daftar Baru</button>
+      </div>
+
+      <form id="authLoginForm" class="form-grid">
+        <div class="field">
+          <label for="loginUsernameInput">Username</label>
+          <input id="loginUsernameInput" class="input" type="text" placeholder="Contoh: nabilah027" autocomplete="username" required />
+        </div>
+        <div class="field">
+          <label for="loginPasswordInput">Password</label>
+          <input id="loginPasswordInput" class="input" type="password" placeholder="Masukkan password" autocomplete="current-password" required />
+        </div>
+        <button id="authLoginBtn" type="submit" class="btn btn-dark btn-block">Masuk</button>
+      </form>
+
+      <form id="authRegisterForm" class="form-grid hidden">
         <div class="form-row">
           <div class="field">
-            <label for="authNameInput">Nama Kamu</label>
-            <input id="authNameInput" class="input" type="text" placeholder="Contoh: Nabilah" required />
+            <label for="regUsernameInput">Username</label>
+            <input id="regUsernameInput" class="input" type="text" placeholder="Contoh: nabilah027" autocomplete="username" required />
           </div>
           <div class="field">
-            <label for="authWaInput">Nomor WhatsApp</label>
-            <input id="authWaInput" class="input" type="text" placeholder="Contoh: 08123456789" required />
+            <label for="regPasswordInput">Password</label>
+            <input id="regPasswordInput" class="input" type="password" placeholder="Minimal 4 karakter" autocomplete="new-password" required />
           </div>
         </div>
-
-        <div class="auth-mode-tabs" role="tablist">
-          <button type="button" class="filter-pill active" data-auth-mode="join">Gabung Kelompok</button>
-          <button type="button" class="filter-pill" data-auth-mode="create">Buat Kelompok Baru</button>
-        </div>
-
-        <div id="authJoinSection" class="stack-sm">
+        <div class="form-row">
           <div class="field">
-            <label for="authJoinCodeInput">Kode Kelompok</label>
-            <input id="authJoinCodeInput" class="input" type="text" placeholder="Masukkan kode (misal: A7K9P2) atau pilih di bawah" style="text-transform:uppercase;" />
-          </div>
-          <div id="authGroupListWrap" class="stack-sm"></div>
-        </div>
-
-        <div id="authCreateSection" class="form-grid hidden">
-          <div class="field">
-            <label for="authProjectNameInput">Nama Kelompok / Proyek</label>
-            <input id="authProjectNameInput" class="input" type="text" placeholder="Contoh: Tugas Besar Basis Data" />
+            <label for="regNameInput">Nama Lengkap</label>
+            <input id="regNameInput" class="input" type="text" placeholder="Contoh: Nabilah Zahra" required />
           </div>
           <div class="field">
-            <label for="authProjectDeadlineInput">Deadline Proyek</label>
-            <input id="authProjectDeadlineInput" class="input" type="datetime-local" />
+            <label for="regWaInput">Nomor WhatsApp</label>
+            <input id="regWaInput" class="input" type="text" placeholder="Contoh: 08123456789" required />
           </div>
         </div>
+        <button id="authRegisterBtn" type="submit" class="btn btn-dark btn-block">Daftar &amp; Lanjut</button>
+      </form>
+    </div>
+  </section>
 
-        <button id="authSubmitBtn" type="submit" class="btn btn-dark btn-block">Masuk Sekarang</button>
+  <!-- 2c. Layar Pilih / Buat Kelompok (Privat: hanya lewat Kode/Link Undangan atau Buat Baru) -->
+  <section id="groupGateScreen" class="auth-screen hidden" aria-label="Pilih atau Buat Kelompok">
+    <div class="auth-card glass-card">
+      <div class="onboarding-top">
+        <div class="card-title-wrap">
+          <img src="logo-icon.svg" alt="Ikon TaskiTaski" class="onboarding-mini-icon" />
+          <strong style="font-size:0.95rem;">Ruang Kelompok</strong>
+        </div>
+        <div class="btn-group">
+          <button type="button" id="gateCancelBtn" class="btn btn-outline btn-sm hidden">Kembali</button>
+          <button type="button" id="gateLogoutBtn" class="btn btn-danger btn-sm">Keluar</button>
+        </div>
+      </div>
+
+      <div>
+        <h1 class="onboarding-title" style="font-size:1.28rem;">Halo, <span id="gateUserName">Rekan</span></h1>
+        <p class="muted" style="margin:4px 0 0;">Gabung ke kelompok menggunakan kode/link undangan, atau buat kelompok &amp; proyek baru.</p>
+      </div>
+
+      <div class="auth-mode-tabs" role="tablist">
+        <button type="button" class="filter-pill active" data-gate-mode="join">Gabung via Kode</button>
+        <button type="button" class="filter-pill" data-gate-mode="create">Buat Kelompok Baru</button>
+      </div>
+
+      <form id="gateJoinForm" class="form-grid">
+        <div class="field">
+          <label for="gateJoinCodeInput">Kode Undangan Kelompok</label>
+          <input id="gateJoinCodeInput" class="input" type="text" placeholder="Masukkan kode dari ketua/teman (misal: A7K9P2)" style="text-transform:uppercase;" required />
+        </div>
+        <p class="muted" style="margin:0; font-size:0.8rem;">Demi privasi, daftar kelompok lain tidak ditampilkan. Anda hanya dapat bergabung dengan kode atau tautan undangan.</p>
+        <button id="gateJoinBtn" type="submit" class="btn btn-dark btn-block">Gabung Kelompok</button>
+      </form>
+
+      <form id="gateCreateForm" class="form-grid hidden">
+        <div class="field">
+          <label for="gateProjectNameInput">Nama Kelompok / Proyek</label>
+          <input id="gateProjectNameInput" class="input" type="text" placeholder="Contoh: Tugas Besar Basis Data" required />
+        </div>
+        <div class="field">
+          <label for="gateProjectDeadlineInput">Deadline Proyek</label>
+          <input id="gateProjectDeadlineInput" class="input" type="datetime-local" required />
+        </div>
+        <button id="gateCreateBtn" type="submit" class="btn btn-dark btn-block">Buat Kelompok &amp; Proyek</button>
       </form>
     </div>
   </section>
