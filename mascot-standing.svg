@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 190" width="220" height="190" role="img" aria-label="Taski berdiri tenang">
+  <defs>
+    <clipPath id="taskiStandBodyClip">
+      <ellipse cx="110" cy="106" rx="48" ry="47" />
+    </clipPath>
+  </defs>
+
+  <ellipse cx="110" cy="174" rx="46" ry="7" fill="#DCEAFF" />
+
+  <ellipse cx="75" cy="54" rx="19" ry="30" transform="rotate(-28 75 54)" fill="#FFFFFF" stroke="#C3D7FC" stroke-width="4.5" />
+  <ellipse cx="145" cy="54" rx="19" ry="30" transform="rotate(28 145 54)" fill="#FFFFFF" stroke="#C3D7FC" stroke-width="4.5" />
+
+  <path d="M94 53 Q88 32 78 24" fill="none" stroke="#1E3FB2" stroke-width="4" stroke-linecap="round" />
+  <circle cx="77" cy="23" r="5" fill="#1E3FB2" />
+  <path d="M126 53 Q132 32 142 24" fill="none" stroke="#1E3FB2" stroke-width="4" stroke-linecap="round" />
+  <circle cx="143" cy="23" r="5" fill="#1E3FB2" />
+
+  <ellipse cx="92" cy="160" rx="14" ry="7.5" fill="#1E3FB2" />
+  <ellipse cx="128" cy="160" rx="14" ry="7.5" fill="#1E3FB2" />
+
+  <ellipse cx="110" cy="106" rx="48" ry="47" fill="#2875FB" />
+  <g clip-path="url(#taskiStandBodyClip)">
+    <rect x="54" y="122" width="112" height="12" fill="#1E3FB2" />
+    <rect x="54" y="140" width="112" height="14" fill="#1E3FB2" />
+  </g>
+
+  <ellipse cx="91" cy="96" rx="14" ry="16" fill="#FFFFFF" />
+  <circle cx="94" cy="98" r="9.5" fill="#030E50" />
+  <circle cx="98" cy="93" r="3.4" fill="#FFFFFF" />
+
+  <ellipse cx="129" cy="96" rx="14" ry="16" fill="#FFFFFF" />
+  <circle cx="126" cy="98" r="9.5" fill="#030E50" />
+  <circle cx="130" cy="93" r="3.4" fill="#FFFFFF" />
+
+  <path d="M102 115 Q110 122 118 115" fill="none" stroke="#030E50" stroke-width="4" stroke-linecap="round" />
+
+  <!-- Calm Standing Arms -->
+  <path d="M64 114 Q52 124 54 136" fill="none" stroke="#2875FB" stroke-width="11" stroke-linecap="round" />
+  <circle cx="55" cy="138" r="8.5" fill="#2875FB" />
+
+  <path d="M156 114 Q168 124 166 136" fill="none" stroke="#2875FB" stroke-width="11" stroke-linecap="round" />
+  <!-- Pencil Resting Down Calmly -->
+  <g transform="translate(174, 122) rotate(14)">
+    <rect x="-7.5" y="-32" width="15" height="9" rx="3" fill="#C3D7FC" />
+    <rect x="-7.5" y="-23" width="15" height="5.5" fill="#1E3FB2" />
+    <rect x="-7.5" y="-17.5" width="15" height="36" fill="#FFFFFF" stroke="#1E3FB2" stroke-width="2.4" />
+    <polygon points="-7.5,18.5 7.5,18.5 0,33" fill="#F2CC6B" />
+    <polygon points="-2.5,28 2.5,28 0,33" fill="#0A0A0F" />
+  </g>
+  <circle cx="168" cy="134" r="8.5" fill="#2875FB" />
+</svg>

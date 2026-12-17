@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2875FB" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>TaskiTaski — Pembagian Tugas Kelompok Adil</title>
+  <link rel="icon" type="image/svg+xml" href="logo-icon.svg" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- 1. Layar Pembuka (Splash) -->
+  <section id="splashScreen" class="splash-screen hidden" aria-label="Layar pembuka TaskiTaski">
+    <div class="splash-center">
+      <div class="splash-emblem">
+        <img src="logo.svg" alt="Logo TaskiTaski" class="splash-logo-img" />
+      </div>
+      <p class="splash-tagline">Your task, my task, fair for all.</p>
+      <button id="splashContinueBtn" type="button" class="btn btn-dark splash-btn">Mulai</button>
+    </div>
+  </section>
+
+  <!-- 2. Layar Pengenalan (3 Slide Onboarding) -->
+  <section id="onboardingScreen" class="onboarding-screen hidden" aria-label="Pengenalan TaskiTaski">
+    <div class="onboarding-card glass-card">
+      <div class="onboarding-top">
+        <img src="logo-icon.svg" alt="Ikon TaskiTaski" class="onboarding-mini-icon" />
+        <button id="onboardingSkipBtn" type="button" class="btn-link">Lewati</button>
+      </div>
+
+      <div class="onboarding-illustration">
+        <img src="mascot-waving.svg" alt="Taski melambai" class="mascot-hero" />
+      </div>
+
+      <div class="onboarding-copy">
+        <span id="onboardingStepLabel" class="chip chip-blue">1 dari 3</span>
+        <h1 id="onboardingTitle" class="onboarding-title">Kenalan sama Taski</h1>
+        <p id="onboardingDesc" class="onboarding-desc"></p>
+      </div>
+
+      <div id="onboardingDots" class="onboarding-dots" aria-hidden="true"></div>
+
+      <div class="onboarding-actions">
+        <button id="onboardingNextBtn" type="button" class="btn btn-dark btn-block">Lanjut</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Shell Utama Aplikasi -->
+  <div id="appShell" class="app-shell">
+    <!-- Header 3 Bagian: Ikon Kiri, Nama Proyek Tengah, Profil Pengguna Kanan -->
+    <header class="app-header glass-header">
+      <button id="headerBrandBtn" type="button" class="header-brand" title="Kembali ke Beranda">
+        <img src="logo-icon.svg" alt="TaskiTaski" class="header-logo-icon" />
+      </button>
+
+      <div class="header-center">
+        <div id="headerProjectName" class="header-project-title">TaskiTaski</div>
+        <div class="header-subline">
+          <span id="headerRoundMeta" class="header-meta-text">Putaran 1</span>
+          <span id="syncIndicator" class="sync-pill" title="Status sinkronisasi perangkat">
+            <span class="sync-dot"></span>
+            <span id="syncLabel">Lokal</span>
+          </span>
+        </div>
+      </div>
+
+      <button id="profileTriggerBtn" type="button" class="profile-pill" aria-label="Buka profil dan ganti peran">
+        <span id="profileAvatar" class="profile-avatar">R</span>
+        <span class="profile-text">
+          <span id="profileName" class="profile-name">Raka</span>
+          <span id="profileRole" class="profile-role">Ketua</span>
+        </span>
+        <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </button>
+    </header>
+
+    <!-- Konten Utama -->
+    <main id="mainContent" class="main-content"></main>
+
+    <!-- Navigasi Kapsul Mengambang di Bawah -->
+    <nav id="bottomNav" class="floating-nav-wrap" aria-label="Navigasi utama"></nav>
+  </div>
+
+  <!-- Dialog Profil, Ganti Peran & Sinkronisasi 2 Arah -->
+  <div id="profileModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+    <div class="modal-card glass-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="profileModalTitle" class="modal-title">Profil &amp; Sinkronisasi</h2>
+          <p class="modal-subtitle">Pilih anggota aktif untuk perangkat ini atau hubungkan HP dan laptop.</p>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="profileModal" aria-label="Tutup dialog">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div id="profileModalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Dialog Colek WhatsApp dengan Maskot Taski Menunjuk -->
+  <div id="colekModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="colekModalTitle">
+    <div class="modal-card glass-card modal-card-sm">
+      <div class="modal-header">
+        <h2 id="colekModalTitle" class="modal-title">Ingatkan Rekan</h2>
+        <button type="button" class="icon-btn" data-close-modal="colekModal" aria-label="Tutup dialog">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div id="colekModalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notifikasi -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

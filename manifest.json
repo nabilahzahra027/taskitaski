@@ -1,0 +1,16 @@
+{
+  "name": "TaskiTaski — Pembagian Tugas Kelompok Adil",
+  "short_name": "TaskiTaski",
+  "description": "Your task, my task, fair for all. Aplikasi pembagian tugas kelompok adil berbasis giliran & cek silang.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#2875FB",
+  "theme_color": "#2875FB",
+  "icons": [
+    {
+      "src": "logo-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Sayap pastel lavender -->
+  <ellipse cx="22" cy="20" rx="11" ry="8" transform="rotate(-24 22 20)" fill="#E4D9FF" stroke="#3B3154" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="42" cy="20" rx="11" ry="8" transform="rotate(24 42 20)" fill="#E4D9FF" stroke="#3B3154" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Antena -->
+  <path d="M25 14 Q21 7 17 9" fill="none" stroke="#3B3154" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="16.5" cy="9" r="2.3" fill="#FFB7C5" stroke="#3B3154" stroke-width="2"/>
+  <path d="M39 14 Q43 7 47 9" fill="none" stroke="#3B3154" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="47.5" cy="9" r="2.3" fill="#FFB7C5" stroke="#3B3154" stroke-width="2"/>
+  <!-- Badan lebah kuning madu muda -->
+  <ellipse cx="32" cy="36" rx="17" ry="18" fill="#FFE88D" stroke="#3B3154" stroke-width="2.8"/>
+  <!-- Garis-garis tubuh lebah -->
+  <path d="M17.5 41 Q32 45 46.5 41" fill="none" stroke="#4D3E6B" stroke-width="4" stroke-linecap="round"/>
+  <path d="M21 48.5 Q32 51.5 43 48.5" fill="none" stroke="#4D3E6B" stroke-width="3.6" stroke-linecap="round"/>
+  <!-- Sengat imut -->
+  <path d="M29 54 L32 58.5 L35 54 Z" fill="#4D3E6B" stroke="#3B3154" stroke-width="1.8" stroke-linejoin="round"/>
+  <!-- Mata berbinar -->
+  <circle cx="25" cy="28" r="2.8" fill="#3B3154"/>
+  <circle cx="24" cy="27" r="1" fill="#FFFFFF"/>
+  <circle cx="39" cy="28" r="2.8" fill="#3B3154"/>
+  <circle cx="38" cy="27" r="1" fill="#FFFFFF"/>
+  <!-- Pipi merah muda -->
+  <ellipse cx="20.5" cy="32.5" rx="3.4" ry="2.2" fill="#FFA6B8"/>
+  <ellipse cx="43.5" cy="32.5" rx="3.4" ry="2.2" fill="#FFA6B8"/>
+  <!-- Senyum manis -->
+  <path d="M28.5 32.5 Q32 36 35.5 32.5" fill="none" stroke="#3B3154" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- Pulpen pastel di tangan kanan -->
+  <g transform="translate(46, 37) rotate(-32)">
+    <rect x="-3" y="-13" width="6" height="19" rx="2.5" fill="#B8F0D8" stroke="#3B3154" stroke-width="2.3"/>
+    <rect x="-3" y="-13" width="6" height="5" rx="2" fill="#FFD1BA" stroke="#3B3154" stroke-width="2.3"/>
+    <path d="M-2.8 6 L0 11.5 L2.8 6 Z" fill="#FFFDF7" stroke="#3B3154" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="0" cy="11" r="1" fill="#3B3154"/>
+  </g>
+  <!-- Tangan imut memegang pulpen -->
+  <circle cx="44" cy="39" r="3.2" fill="#FFE88D" stroke="#3B3154" stroke-width="2.4"/>
+</svg>

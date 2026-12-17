@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 205" width="220" height="205" role="img" aria-label="Taski mengangkat piala">
+  <defs>
+    <clipPath id="taskiTrophyBodyClip">
+      <ellipse cx="110" cy="120" rx="48" ry="47" />
+    </clipPath>
+  </defs>
+
+  <ellipse cx="110" cy="188" rx="46" ry="7" fill="#DCEAFF" />
+
+  <ellipse cx="75" cy="68" rx="19" ry="30" transform="rotate(-28 75 68)" fill="#FFFFFF" stroke="#C3D7FC" stroke-width="4.5" />
+  <ellipse cx="145" cy="68" rx="19" ry="30" transform="rotate(28 145 68)" fill="#FFFFFF" stroke="#C3D7FC" stroke-width="4.5" />
+
+  <path d="M94 67 Q88 46 78 38" fill="none" stroke="#1E3FB2" stroke-width="4" stroke-linecap="round" />
+  <circle cx="77" cy="37" r="5" fill="#1E3FB2" />
+  <path d="M126 67 Q132 46 142 38" fill="none" stroke="#1E3FB2" stroke-width="4" stroke-linecap="round" />
+  <circle cx="143" cy="37" r="5" fill="#1E3FB2" />
+
+  <ellipse cx="92" cy="174" rx="14" ry="7.5" fill="#1E3FB2" />
+  <ellipse cx="128" cy="174" rx="14" ry="7.5" fill="#1E3FB2" />
+
+  <ellipse cx="110" cy="120" rx="48" ry="47" fill="#2875FB" />
+  <g clip-path="url(#taskiTrophyBodyClip)">
+    <rect x="54" y="136" width="112" height="12" fill="#1E3FB2" />
+    <rect x="54" y="154" width="112" height="14" fill="#1E3FB2" />
+  </g>
+
+  <ellipse cx="91" cy="110" rx="14" ry="16" fill="#FFFFFF" />
+  <circle cx="94" cy="112" r="9.5" fill="#030E50" />
+  <circle cx="98" cy="107" r="3.4" fill="#FFFFFF" />
+
+  <ellipse cx="129" cy="110" rx="14" ry="16" fill="#FFFFFF" />
+  <circle cx="126" cy="112" r="9.5" fill="#030E50" />
+  <circle cx="130" cy="107" r="3.4" fill="#FFFFFF" />
+
+  <path d="M101 129 Q110 138 119 129" fill="none" stroke="#030E50" stroke-width="4" stroke-linecap="round" />
+
+  <!-- Left Arm Raised Holding Trophy Base -->
+  <path d="M64 124 Q42 108 54 78" fill="none" stroke="#2875FB" stroke-width="11" stroke-linecap="round" />
+  <!-- Right Arm Raised -->
+  <path d="M156 124 Q174 114 174 96" fill="none" stroke="#2875FB" stroke-width="11" stroke-linecap="round" />
+  <!-- Pencil Held in Right Hand -->
+  <g transform="translate(182, 82) rotate(22)">
+    <rect x="-7" y="-28" width="14" height="8" rx="3" fill="#C3D7FC" />
+    <rect x="-7" y="-20" width="14" height="5" fill="#1E3FB2" />
+    <rect x="-7" y="-15" width="14" height="32" fill="#FFFFFF" stroke="#1E3FB2" stroke-width="2.2" />
+    <polygon points="-7,17 7,17 0,30" fill="#F2CC6B" />
+    <polygon points="-2.3,25.5 2.3,25.5 0,30" fill="#0A0A0F" />
+  </g>
+  <circle cx="176" cy="92" r="8.5" fill="#2875FB" />
+
+  <!-- Small Honey Gold Trophy Lifted in Left Hand -->
+  <g transform="translate(52, 54)">
+    <path d="M-12 -14 L12 -14 L9 2 Q0 10 -9 2 Z" fill="#F2CC6B" stroke="#1E3FB2" stroke-width="2.2" stroke-linejoin="round" />
+    <path d="M-12 -11 Q-19 -11 -18 -4 Q-17 1 -10 1" fill="none" stroke="#F2CC6B" stroke-width="3" stroke-linecap="round" />
+    <path d="M12 -11 Q19 -11 18 -4 Q17 1 10 1" fill="none" stroke="#F2CC6B" stroke-width="3" stroke-linecap="round" />
+    <rect x="-3" y="6" width="6" height="8" fill="#F2CC6B" stroke="#1E3FB2" stroke-width="1.8" />
+    <rect x="-9" y="14" width="18" height="5" rx="2" fill="#1E3FB2" />
+  </g>
+  <circle cx="52" cy="76" r="8.5" fill="#2875FB" />
+</svg>
