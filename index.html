@@ -51,8 +51,65 @@
     </div>
   </section>
 
+  <!-- 2b. Layar Login & Pilih/Buat Kelompok Sederhana -->
+  <section id="authScreen" class="auth-screen hidden" aria-label="Masuk ke TaskiTaski">
+    <div class="auth-card glass-card">
+      <div class="onboarding-top">
+        <div class="card-title-wrap">
+          <img src="logo-icon.svg" alt="Ikon TaskiTaski" class="onboarding-mini-icon" />
+          <strong style="font-size:0.95rem;">TaskiTaski</strong>
+        </div>
+        <span class="chip chip-blue">Login Cepat</span>
+      </div>
+
+      <div>
+        <h1 class="onboarding-title" style="font-size:1.3rem;">Masuk &amp; Pilih Kelompok</h1>
+        <p class="muted" style="margin:4px 0 0;">Isi nama dan WhatsApp lalu gabung ke kelompok yang ada atau buat kelompok baru.</p>
+      </div>
+
+      <form id="authForm" class="form-grid">
+        <div class="form-row">
+          <div class="field">
+            <label for="authNameInput">Nama Kamu</label>
+            <input id="authNameInput" class="input" type="text" placeholder="Contoh: Nabilah" required />
+          </div>
+          <div class="field">
+            <label for="authWaInput">Nomor WhatsApp</label>
+            <input id="authWaInput" class="input" type="text" placeholder="Contoh: 08123456789" required />
+          </div>
+        </div>
+
+        <div class="auth-mode-tabs" role="tablist">
+          <button type="button" class="filter-pill active" data-auth-mode="join">Gabung Kelompok</button>
+          <button type="button" class="filter-pill" data-auth-mode="create">Buat Kelompok Baru</button>
+        </div>
+
+        <div id="authJoinSection" class="stack-sm">
+          <div class="field">
+            <label for="authJoinCodeInput">Kode Kelompok</label>
+            <input id="authJoinCodeInput" class="input" type="text" placeholder="Masukkan kode (misal: A7K9P2) atau pilih di bawah" style="text-transform:uppercase;" />
+          </div>
+          <div id="authGroupListWrap" class="stack-sm"></div>
+        </div>
+
+        <div id="authCreateSection" class="form-grid hidden">
+          <div class="field">
+            <label for="authProjectNameInput">Nama Kelompok / Proyek</label>
+            <input id="authProjectNameInput" class="input" type="text" placeholder="Contoh: Tugas Besar Basis Data" />
+          </div>
+          <div class="field">
+            <label for="authProjectDeadlineInput">Deadline Proyek</label>
+            <input id="authProjectDeadlineInput" class="input" type="datetime-local" />
+          </div>
+        </div>
+
+        <button id="authSubmitBtn" type="submit" class="btn btn-dark btn-block">Masuk Sekarang</button>
+      </form>
+    </div>
+  </section>
+
   <!-- 3. Shell Utama Aplikasi -->
-  <div id="appShell" class="app-shell">
+  <div id="appShell" class="app-shell hidden">
     <!-- Header 3 Bagian: Ikon Kiri, Nama Proyek Tengah, Profil Pengguna Kanan -->
     <header class="app-header glass-header">
       <button id="headerBrandBtn" type="button" class="header-brand" title="Kembali ke Beranda">
@@ -70,11 +127,11 @@
         </div>
       </div>
 
-      <button id="profileTriggerBtn" type="button" class="profile-pill" aria-label="Buka profil dan ganti peran">
-        <span id="profileAvatar" class="profile-avatar">R</span>
+      <button id="profileTriggerBtn" type="button" class="profile-pill" aria-label="Buka profil dan ganti kelompok">
+        <span id="profileAvatar" class="profile-avatar">T</span>
         <span class="profile-text">
-          <span id="profileName" class="profile-name">Raka</span>
-          <span id="profileRole" class="profile-role">Ketua</span>
+          <span id="profileName" class="profile-name">Pengguna</span>
+          <span id="profileRole" class="profile-role">Anggota</span>
         </span>
         <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <polyline points="6 9 12 15 18 9"></polyline>

@@ -253,6 +253,67 @@ html, body {
   gap: 10px;
 }
 
+/* ---------- Layar Login & Pilih Kelompok ---------- */
+.auth-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 920;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(195, 215, 252, 0.7) 0%, transparent 45%),
+    linear-gradient(180deg, #FFFFFF 0%, #EFF5FF 100%);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 480px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: auto;
+  animation: fadeUp 0.25s ease;
+}
+
+.auth-mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.auth-mode-tabs .filter-pill {
+  text-align: center;
+}
+
+.group-pick-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-line);
+  background: var(--white);
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.group-pick-item:hover {
+  border-color: var(--blue);
+}
+
+.group-pick-item.selected {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+}
+
 /* ---------- Shell & Header 3 Bagian ---------- */
 .app-shell {
   max-width: 1080px;

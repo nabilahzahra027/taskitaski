@@ -9,6 +9,7 @@ const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_fqUQiz7JRKQ7Xj7_Ks-Xxw_dOZEyals
 const DEFAULT_PROJECT_ID = 'default';
 
 const ACTIVE_PROJECT_KEY = 'taskitaski_active_project_v1';
+const CURRENT_USER_KEY = 'taskitaski_current_user_v1';
 const DEVICE_USER_KEY = 'taskitaski_device_user_v1';
 const ONBOARD_KEY = 'taskitaski_onboarded_v1';
 const CHECKER_TIMEOUT_MS = 24 * 60 * 60 * 1000; // 24 jam
@@ -202,175 +203,162 @@ function showToast(message) {
 }
 
 /* =========================================================
-   3. DATA DEMO, PENYIMPANAN & SINKRONISASI 2 ARAH
+   3. AUTENTIKASI SEDERHANA, PENYIMPANAN & SINKRONISASI SUPABASE
    ========================================================= */
 
-function createDemoState() {
-  const now = Date.now();
-  const day = 24 * 60 * 60 * 1000;
-  const hour = 60 * 60 * 1000;
+function normalizePhone(raw) {
+  let cleaned = String(raw || '').replace(/[^\d]/g, '');
+  if (cleaned.startsWith('62')) {
+    cleaned = '0' + cleaned.slice(2);
+  }
+  return cleaned;
+}
 
-  const members = [
-    { id: 'm1', name: 'Raka Pratama', whatsapp: '081234567890' },
-    { id: 'm2', name: 'Maya Putri', whatsapp: '081298765432' },
-    { id: 'm3', name: 'Bima Nugroho', whatsapp: '085611223344' },
-    { id: 'm4', name: 'Sinta Dewi', whatsapp: '087755667788' }
-  ];
+function generateJoinCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 6; i++) {
+    code += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return code;
+}
 
-  const tasks = [
-    {
-      id: 't1',
-      title: 'Cari 5 Jurnal Referensi',
-      weight: 5,
-      deadline: now + 2 * day,
-      roundAssigned: 1,
-      assigneeId: 'm2',
-      status: 'disetujui',
-      proofLink: 'https://drive.google.com/file/d/contoh-jurnal-maya',
-      submittedAt: now - 3 * hour,
-      checkerId: 'm1',
-      checkerAssignedAt: now - 2 * hour,
-      approvedBy: 'm1',
-      approvedAt: now - 1 * hour,
-      revisionCount: 0,
-      revisionNote: '',
-      helpRequested: false,
-      helpNote: '',
-      helpCandidateId: null,
-      helperId: null,
-      helperConfirmed: false,
-      lastNudgeDate: null
-    },
-    {
-      id: 't2',
-      title: 'Susun Kerangka Bab 1 & 2',
-      weight: 10,
-      deadline: now + 3 * day,
-      roundAssigned: 1,
-      assigneeId: 'm1',
-      status: 'menunggu_cek',
-      proofLink: 'https://docs.google.com/document/d/contoh-bab-1-2',
-      submittedAt: now - 2 * hour,
-      checkerId: 'm3',
-      checkerAssignedAt: now - 2 * hour,
-      approvedBy: null,
-      approvedAt: null,
-      revisionCount: 0,
-      revisionNote: '',
-      helpRequested: false,
-      helpNote: '',
-      helpCandidateId: null,
-      helperId: null,
-      helperConfirmed: false,
-      lastNudgeDate: null
-    },
-    {
-      id: 't3',
-      title: 'Olah Data Survei Responden',
-      weight: 20,
-      deadline: now + 4 * day,
-      roundAssigned: 1,
-      assigneeId: 'm3',
-      status: 'dikerjakan',
-      proofLink: '',
-      submittedAt: null,
-      checkerId: null,
-      checkerAssignedAt: null,
-      approvedBy: null,
-      approvedAt: null,
-      revisionCount: 0,
-      revisionNote: '',
-      helpRequested: true,
-      helpNote: 'Agak bingung bikin tabel pivot per fakultas di spreadsheet, ada yang bisa bantu cek?',
-      helpCandidateId: null,
-      helperId: null,
-      helperConfirmed: false,
-      lastNudgeDate: null
-    },
-    {
-      id: 't4',
-      title: 'Desain Slide Presentasi Awal',
-      weight: 10,
-      deadline: now + 1 * day,
-      roundAssigned: null,
-      assigneeId: null,
-      status: 'belum',
-      proofLink: '',
-      submittedAt: null,
-      checkerId: null,
-      checkerAssignedAt: null,
-      approvedBy: null,
-      approvedAt: null,
-      revisionCount: 0,
-      revisionNote: '',
-      helpRequested: false,
-      helpNote: '',
-      helpCandidateId: null,
-      helperId: null,
-      helperConfirmed: false,
-      lastNudgeDate: null
-    },
-    {
-      id: 't5',
-      title: 'Cek Typo & Daftar Pustaka',
-      weight: 5,
-      deadline: now + 5 * day,
-      roundAssigned: null,
-      assigneeId: null,
-      status: 'belum',
-      proofLink: '',
-      submittedAt: null,
-      checkerId: null,
-      checkerAssignedAt: null,
-      approvedBy: null,
-      approvedAt: null,
-      revisionCount: 0,
-      revisionNote: '',
-      helpRequested: false,
-      helpNote: '',
-      helpCandidateId: null,
-      helperId: null,
-      helperConfirmed: false,
-      lastNudgeDate: null
-    },
-    {
-      id: 't6',
-      title: 'Latihan & Rekaman Demo',
-      weight: 20,
-      deadline: now + 6 * day,
-      roundAssigned: null,
-      assigneeId: null,
-      status: 'belum',
-      proofLink: '',
-      submittedAt: null,
-      checkerId: null,
-      checkerAssignedAt: null,
-      approvedBy: null,
-      approvedAt: null,
-      revisionCount: 0,
-      revisionNote: '',
-      helpRequested: false,
-      helpNote: '',
-      helpCandidateId: null,
-      helperId: null,
-      helperConfirmed: false,
-      lastNudgeDate: null
-    }
-  ];
+function getCurrentUser() {
+  try {
+    const raw = sessionStorage.getItem(CURRENT_USER_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.name && parsed.whatsapp) return parsed;
+  } catch (_) {}
+  return null;
+}
 
-  return {
-    project: {
-      name: 'Makalah & Presentasi Riset Pasar',
-      deadline: now + 7 * day,
-      leaderId: 'm1'
-    },
-    members,
-    tasks,
-    round: 1,
-    turnOrder: ['m2', 'm1', 'm3', 'm4'],
-    pickedInRound: ['m2', 'm1', 'm3'],
-    activeUserId: 'm1'
-  };
+function setCurrentUser(name, whatsapp) {
+  const user = { name: String(name || '').trim(), whatsapp: String(whatsapp || '').trim() };
+  sessionStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user));
+  return user;
+}
+
+function findMemberForUser(members, user) {
+  if (!Array.isArray(members) || !user) return null;
+  const targetPhone = normalizePhone(user.whatsapp);
+  return (
+    members.find((m) => normalizePhone(m.whatsapp) === targetPhone) ||
+    members.find((m) => m.name.trim().toLowerCase() === user.name.trim().toLowerCase()) ||
+    null
+  );
+}
+
+function getInviteUrl(joinCode) {
+  try {
+    const url = new URL(window.location.href);
+    url.search = '';
+    url.searchParams.set('join', joinCode);
+    return url.toString();
+  } catch (_) {
+    return `?join=${joinCode}`;
+  }
+}
+
+function showAuthScreen(defaultMode = null) {
+  const authScreen = document.getElementById('authScreen');
+  const appShell = document.getElementById('appShell');
+  if (!authScreen || !appShell) return;
+
+  appShell.classList.add('hidden');
+  authScreen.classList.remove('hidden');
+
+  const user = getCurrentUser();
+  const nameInput = document.getElementById('authNameInput');
+  const waInput = document.getElementById('authWaInput');
+  if (user) {
+    if (nameInput && !nameInput.value) nameInput.value = user.name;
+    if (waInput && !waInput.value) waInput.value = user.whatsapp;
+  }
+
+  const deadlineInput = document.getElementById('authProjectDeadlineInput');
+  if (deadlineInput && !deadlineInput.value) {
+    deadlineInput.value = toDatetimeLocalValue(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  }
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const joinFromUrl = urlParams.get('join');
+  const joinCodeInput = document.getElementById('authJoinCodeInput');
+  if (joinFromUrl && joinCodeInput) {
+    joinCodeInput.value = joinFromUrl.trim().toUpperCase();
+  }
+
+  const mode = defaultMode || (joinFromUrl || projectsList.length > 0 ? 'join' : 'create');
+  setAuthMode(mode);
+  renderAuthGroupList();
+}
+
+function hideAuthScreen() {
+  document.getElementById('authScreen')?.classList.add('hidden');
+  document.getElementById('appShell')?.classList.remove('hidden');
+}
+
+function setAuthMode(mode) {
+  const joinSection = document.getElementById('authJoinSection');
+  const createSection = document.getElementById('authCreateSection');
+  const projNameInput = document.getElementById('authProjectNameInput');
+  const projDeadlineInput = document.getElementById('authProjectDeadlineInput');
+
+  document.querySelectorAll('[data-auth-mode]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.authMode === mode);
+  });
+
+  if (mode === 'create') {
+    joinSection?.classList.add('hidden');
+    createSection?.classList.remove('hidden');
+    if (projNameInput) projNameInput.required = true;
+    if (projDeadlineInput) projDeadlineInput.required = true;
+  } else {
+    joinSection?.classList.remove('hidden');
+    createSection?.classList.add('hidden');
+    if (projNameInput) projNameInput.required = false;
+    if (projDeadlineInput) projDeadlineInput.required = false;
+  }
+}
+
+function renderAuthGroupList() {
+  const wrap = document.getElementById('authGroupListWrap');
+  if (!wrap) return;
+
+  if (projectsList.length === 0) {
+    wrap.innerHTML = `<p class="muted" style="margin:0;">Belum ada kelompok terdaftar. Pilih tab <strong>Buat Kelompok Baru</strong> untuk memulai.</p>`;
+    return;
+  }
+
+  const currentCode = (document.getElementById('authJoinCodeInput')?.value || '').trim().toUpperCase();
+  wrap.innerHTML = `
+    <div class="muted" style="font-size:0.78rem; font-weight:700;">Atau pilih kelompok yang tersedia:</div>
+    <div class="stack-sm" style="max-height:190px; overflow-y:auto;">
+      ${projectsList
+        .map((p) => {
+          const code = (p.joinCode || '').toUpperCase();
+          const selected = code && code === currentCode;
+          return `
+            <button type="button" class="group-pick-item ${selected ? 'selected' : ''}" data-pick-join-code="${escapeHtml(code)}">
+              <div>
+                <strong style="display:block; font-size:0.88rem;">${escapeHtml(p.name)}</strong>
+                <span class="muted" style="font-size:0.75rem;">${p.memberCount} anggota · ${p.taskCount} tugas</span>
+              </div>
+              <span class="chip chip-blue">${escapeHtml(code || 'KODE')}</span>
+            </button>
+          `;
+        })
+        .join('')}
+    </div>
+  `;
+
+  wrap.querySelectorAll('[data-pick-join-code]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const codeInput = document.getElementById('authJoinCodeInput');
+      if (codeInput) codeInput.value = btn.dataset.pickJoinCode;
+      renderAuthGroupList();
+    });
+  });
 }
 
 function getSharedPayload(sourceState) {
@@ -459,7 +447,8 @@ function mapDbToState(projectRow, memberRows, taskRows) {
     project: {
       name: projectRow.name,
       deadline: toMsOrNull(projectRow.deadline) ?? Date.now(),
-      leaderId: projectRow.leader_id
+      leaderId: projectRow.leader_id,
+      joinCode: projectRow.join_code || ''
     },
     members,
     tasks,
@@ -506,6 +495,7 @@ function mapProjectToDb(shared, projectId = activeProjectId) {
     name: shared.project.name,
     deadline: toIsoOrNull(shared.project.deadline) || new Date().toISOString(),
     leader_id: shared.project.leaderId,
+    join_code: shared.project.joinCode || generateJoinCode(),
     round: Number(shared.round) || 1,
     turn_order: Array.isArray(shared.turnOrder) ? shared.turnOrder : [],
     picked_in_round: Array.isArray(shared.pickedInRound) ? shared.pickedInRound : [],
@@ -583,6 +573,7 @@ async function fetchProjectsDirectory() {
       name: p.name,
       deadline: toMsOrNull(p.deadline) ?? Date.now(),
       leaderId: p.leader_id,
+      joinCode: p.join_code || '',
       round: Number(p.round) || 1,
       memberCount: memberCounts[p.id] || 0,
       taskCount: ts.total,
@@ -699,33 +690,176 @@ async function loadStateFromSupabase() {
   try {
     const requestedId = getInitialProjectId();
     projectsList = await fetchProjectsDirectory();
+    syncState.supabaseConnected = true;
 
-    if (projectsList.length === 0) {
-      setActiveProjectId(DEFAULT_PROJECT_ID);
-      state = createDemoState();
-      sessionStorage.setItem(DEVICE_USER_KEY, state.activeUserId);
-      await enqueueSupabaseSync(getSharedPayload(state), DEFAULT_PROJECT_ID);
-      projectsList = await fetchProjectsDirectory();
-      syncState.supabaseConnected = true;
-    } else {
-      const match = projectsList.find((p) => p.id === requestedId) || projectsList[0];
-      setActiveProjectId(match.id);
-      const loaded = await fetchStateFromSupabase(match.id);
-      if (loaded) {
-        state = loaded;
-        sessionStorage.setItem(DEVICE_USER_KEY, state.activeUserId);
-        syncState.supabaseConnected = true;
-      }
+    const urlParams = new URLSearchParams(window.location.search);
+    const joinParam = urlParams.get('join');
+    const user = getCurrentUser();
+
+    if (!user || projectsList.length === 0 || joinParam) {
+      state = null;
+      showAuthScreen(joinParam ? 'join' : null);
+      return;
     }
+
+    const match = projectsList.find((p) => p.id === requestedId) || projectsList[0];
+    const loaded = await fetchStateFromSupabase(match.id);
+    if (!loaded) {
+      state = null;
+      showAuthScreen();
+      return;
+    }
+
+    const existingMember = findMemberForUser(loaded.members, user);
+    if (!existingMember) {
+      state = null;
+      showAuthScreen('join');
+      return;
+    }
+
+    setActiveProjectId(match.id);
+    state = loaded;
+    setDeviceActiveUser(existingMember.id);
+    hideAuthScreen();
   } catch (err) {
     console.error('Gagal memuat data dari Supabase:', err);
-    state = createDemoState();
+    state = null;
     syncState.supabaseConnected = false;
-    showToast('Koneksi Supabase gagal, menampilkan data demo sementara.');
+    showAuthScreen();
+    showToast('Koneksi Supabase gagal. Periksa koneksi internet Anda.');
   } finally {
     uiState.loading = false;
   }
   updateSyncIndicator();
+}
+
+async function handleAuthSubmit(e) {
+  e.preventDefault();
+  if (!supabaseClient) {
+    showToast('Koneksi Supabase belum siap.');
+    return;
+  }
+
+  const name = (document.getElementById('authNameInput')?.value || '').trim();
+  const whatsapp = (document.getElementById('authWaInput')?.value || '').trim();
+  if (!name || !whatsapp) {
+    showToast('Nama dan nomor WhatsApp wajib diisi.');
+    return;
+  }
+
+  const isCreateMode = document.querySelector('[data-auth-mode="create"]')?.classList.contains('active');
+  const submitBtn = document.getElementById('authSubmitBtn');
+  if (submitBtn) submitBtn.disabled = true;
+
+  try {
+    setCurrentUser(name, whatsapp);
+
+    if (isCreateMode) {
+      const projName = (document.getElementById('authProjectNameInput')?.value || '').trim();
+      const projDeadline = document.getElementById('authProjectDeadlineInput')?.value;
+      if (!projName || !projDeadline) {
+        showToast('Nama kelompok/proyek dan deadline wajib diisi.');
+        return;
+      }
+
+      const newProjectId = uid('proj');
+      const leaderId = uid('m');
+      const joinCode = generateJoinCode();
+
+      const newState = {
+        project: {
+          name: projName,
+          deadline: new Date(projDeadline).getTime(),
+          leaderId,
+          joinCode
+        },
+        members: [{ id: leaderId, name, whatsapp }],
+        tasks: [],
+        round: 1,
+        turnOrder: [leaderId],
+        pickedInRound: [],
+        activeUserId: leaderId
+      };
+
+      setActiveProjectId(newProjectId);
+      state = newState;
+      setDeviceActiveUser(leaderId);
+      await enqueueSupabaseSync(getSharedPayload(state), newProjectId);
+      hideAuthScreen();
+      subscribeSupabaseRealtime(true);
+      renderAll();
+      showToast(`Kelompok "${projName}" dibuat! Kode undangan: ${joinCode}`);
+      return;
+    }
+
+    const code = (document.getElementById('authJoinCodeInput')?.value || '').trim().toUpperCase();
+    if (!code) {
+      showToast('Masukkan kode kelompok atau pilih kelompok yang tersedia.');
+      return;
+    }
+
+    projectsList = await fetchProjectsDirectory();
+    const targetProj = projectsList.find((p) => (p.joinCode || '').toUpperCase() === code);
+    if (!targetProj) {
+      showToast(`Kelompok dengan kode "${code}" tidak ditemukan.`);
+      return;
+    }
+
+    const loaded = await fetchStateFromSupabase(targetProj.id);
+    if (!loaded) {
+      showToast('Gagal memuat data kelompok.');
+      return;
+    }
+
+    const user = getCurrentUser();
+    let member = findMemberForUser(loaded.members, user);
+    if (!member) {
+      const newMemberId = uid('m');
+      member = { id: newMemberId, name, whatsapp };
+      loaded.members.push(member);
+      if (!loaded.turnOrder.includes(newMemberId)) {
+        loaded.turnOrder.push(newMemberId);
+      }
+      setActiveProjectId(targetProj.id);
+      state = loaded;
+      setDeviceActiveUser(newMemberId);
+      await enqueueSupabaseSync(getSharedPayload(state), targetProj.id);
+      showToast(`Berhasil bergabung ke kelompok "${state.project.name}".`);
+    } else {
+      member.name = name;
+      setActiveProjectId(targetProj.id);
+      state = loaded;
+      setDeviceActiveUser(member.id);
+      await enqueueSupabaseSync(getSharedPayload(state), targetProj.id);
+      showToast(`Selamat datang kembali, ${member.name}!`);
+    }
+
+    try {
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete('join');
+      cleanUrl.searchParams.set('project', targetProj.id);
+      window.history.replaceState({}, '', cleanUrl.toString());
+    } catch (_) {}
+
+    hideAuthScreen();
+    subscribeSupabaseRealtime(true);
+    renderAll();
+  } catch (err) {
+    console.error('Gagal masuk:', err);
+    showToast('Terjadi kesalahan saat masuk. Coba lagi.');
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
+  }
+}
+
+function logoutUser() {
+  sessionStorage.removeItem(CURRENT_USER_KEY);
+  sessionStorage.removeItem(DEVICE_USER_KEY);
+  sessionStorage.removeItem(ACTIVE_PROJECT_KEY);
+  state = null;
+  closeModal('profileModal');
+  showAuthScreen();
+  showToast('Anda telah keluar.');
 }
 
 async function switchProject(projectId) {
@@ -736,13 +870,34 @@ async function switchProject(projectId) {
       showToast('Proyek tidak ditemukan di database.');
       return;
     }
+
+    const user = getCurrentUser();
+    let member = user ? findMemberForUser(loaded.members, user) : null;
+    let joinedNew = false;
+
+    if (!member && user) {
+      const newMemberId = uid('m');
+      member = { id: newMemberId, name: user.name, whatsapp: user.whatsapp };
+      loaded.members.push(member);
+      if (!loaded.turnOrder.includes(newMemberId)) {
+        loaded.turnOrder.push(newMemberId);
+      }
+      joinedNew = true;
+    }
+
     setActiveProjectId(projectId);
     state = loaded;
+    if (member) {
+      setDeviceActiveUser(member.id);
+    }
     uiState.editingMemberId = null;
     uiState.editingTaskId = null;
+    if (joinedNew) {
+      await enqueueSupabaseSync(getSharedPayload(state), projectId);
+    }
     subscribeSupabaseRealtime(true);
     renderAll();
-    showToast(`Beralih ke proyek "${state.project.name}".`);
+    showToast(joinedNew ? `Bergabung & beralih ke "${state.project.name}".` : `Beralih ke proyek "${state.project.name}".`);
   } catch (err) {
     console.error('Gagal berpindah proyek:', err);
     showToast('Gagal memuat proyek dari Supabase.');
@@ -832,55 +987,40 @@ function updateSyncIndicator() {
   }
 }
 
-async function resetDemo() {
-  setActiveProjectId(DEFAULT_PROJECT_ID);
-  state = createDemoState();
-  uiState.activeTab = 'beranda';
-  uiState.taskFilter = 'semua';
-  uiState.editingMemberId = null;
-  uiState.editingTaskId = null;
-  setDeviceActiveUser(state.activeUserId);
-  await enqueueSupabaseSync(getSharedPayload(state), DEFAULT_PROJECT_ID);
-  subscribeSupabaseRealtime(true);
-  closeModal('profileModal');
-  renderAll();
-  showToast('Data demo berhasil dikembalikan ke awal.');
-}
-
 async function createNewProject() {
   const now = Date.now();
   const newProjectId = uid('proj');
-  const memberIdMap = {};
-  const clonedMembers = state.members.map((m) => {
-    const freshId = uid('m');
-    memberIdMap[m.id] = freshId;
-    return { id: freshId, name: m.name, whatsapp: m.whatsapp };
-  });
-  const newLeaderId = memberIdMap[state.activeUserId] || memberIdMap[state.project.leaderId] || clonedMembers[0]?.id;
+  const user = getCurrentUser();
+  const activeMember = getMemberById(state?.activeUserId);
+  const leaderName = user?.name || activeMember?.name || 'Ketua';
+  const leaderWa = user?.whatsapp || activeMember?.whatsapp || '';
+  const leaderId = uid('m');
+  const joinCode = generateJoinCode();
 
   const newState = {
     project: {
-      name: `Proyek Baru ${projectsList.length + 1}`,
+      name: `Kelompok Baru ${projectsList.length + 1}`,
       deadline: now + 7 * 24 * 60 * 60 * 1000,
-      leaderId: newLeaderId
+      leaderId,
+      joinCode
     },
-    members: clonedMembers,
+    members: [{ id: leaderId, name: leaderName, whatsapp: leaderWa }],
     tasks: [],
     round: 1,
-    turnOrder: shuffleArray(clonedMembers.map((m) => m.id)),
+    turnOrder: [leaderId],
     pickedInRound: [],
-    activeUserId: newLeaderId
+    activeUserId: leaderId
   };
 
   setActiveProjectId(newProjectId);
   state = newState;
-  setDeviceActiveUser(newLeaderId);
+  setDeviceActiveUser(leaderId);
   uiState.editingMemberId = null;
   uiState.editingTaskId = null;
   await enqueueSupabaseSync(getSharedPayload(state), newProjectId);
   subscribeSupabaseRealtime(true);
   renderAll();
-  showToast('Proyek baru dibuat di Supabase. Silakan ubah nama dan tambahkan tugas.');
+  showToast(`Kelompok baru dibuat! Kode undangan: ${joinCode}`);
 }
 
 async function deleteCurrentProject() {
@@ -1156,7 +1296,11 @@ function submitProofLink(taskId, linkRaw) {
   saveState(true);
   renderAll();
   const checker = getMemberById(task.checkerId);
-  showToast(`Bukti dikirim. Pengecek acak: ${checker ? checker.name : 'Anggota'}.`);
+  if (checker) {
+    showToast(`Bukti dikirim. Pengecek acak: ${checker.name}.`);
+  } else {
+    showToast('Bukti dikirim. Menunggu anggota lain bergabung untuk cek silang.');
+  }
 }
 
 function reviewTask(taskId, decision, note = '') {
@@ -1415,10 +1559,6 @@ function saveMemberForm(name, whatsapp) {
 }
 
 function deleteMember(memberId) {
-  if (state.members.length <= 3) {
-    showToast('Minimal harus ada 3 anggota kelompok.');
-    return;
-  }
   if (isLeader(memberId)) {
     showToast('Ketua kelompok tidak dapat dihapus.');
     return;
@@ -1580,95 +1720,74 @@ function closeModal(id) {
 function openProfileModal() {
   const body = document.getElementById('profileModalBody');
   const activeMember = getMemberById(state.activeUserId);
-
-  const lanUrlsHtml = syncState.serverAvailable
-    ? `
-      <p class="muted" style="margin:6px 0 8px;">Buka alamat di bawah ini di browser HP (Wi-Fi yang sama) untuk menguji dari perangkat lain:</p>
-      <div class="stack-sm">
-        ${(syncState.lanUrls.length ? syncState.lanUrls : [syncState.serverUrl]).map((u) => `
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; background:#fff; padding:8px 10px; border-radius:10px; border:1px solid var(--border-line);">
-            <code style="font-size:0.8rem; word-break:break-all;">${escapeHtml(u)}</code>
-            <button type="button" class="btn btn-outline btn-sm" data-copy-url="${escapeHtml(u)}">${icon('copy', 'icon-xs')} Salin</button>
-          </div>
-        `).join('')}
-      </div>
-    `
-    : `<p class="muted" style="margin:4px 0 0;">Semua perubahan proyek, anggota, dan tugas tersimpan otomatis di database cloud Supabase.</p>`;
+  const joinCode = state.project.joinCode || '-';
+  const inviteUrl = state.project.joinCode ? getInviteUrl(state.project.joinCode) : '';
 
   const syncSectionHtml = syncState.supabaseConnected
     ? `
       <div class="notice-box highlight-turn">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-          <strong>${icon('wifi', 'icon-xs')} Sinkronisasi Supabase Aktif</strong>
-          <span class="chip chip-blue">${syncState.realtimeSubscribed ? 'Real-time' : 'Cloud DB'}</span>
+          <strong>${icon('wifi', 'icon-xs')} Kode Undangan Kelompok</strong>
+          <span class="chip chip-dark">${escapeHtml(joinCode)}</span>
         </div>
-        ${lanUrlsHtml}
+        <p class="muted" style="margin:6px 0 8px;">Bagikan kode atau tautan di bawah agar teman bisa login dan langsung bergabung ke kelompok ini:</p>
+        ${
+          inviteUrl
+            ? `<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; background:#fff; padding:8px 10px; border-radius:10px; border:1px solid var(--border-line);">
+                <code style="font-size:0.78rem; word-break:break-all;">${escapeHtml(inviteUrl)}</code>
+                <button type="button" class="btn btn-outline btn-sm" data-copy-url="${escapeHtml(inviteUrl)}">${icon('copy', 'icon-xs')} Salin</button>
+              </div>`
+            : ''
+        }
       </div>
     `
     : `
       <div class="notice-box">
         <strong>Koneksi Supabase Terputus</strong>
-        <p class="muted" style="margin:4px 0 0;">Aplikasi belum berhasil terhubung ke database Supabase. Periksa koneksi internet Anda lalu muat ulang halaman.</p>
+        <p class="muted" style="margin:4px 0 0;">Periksa koneksi internet Anda lalu muat ulang halaman.</p>
       </div>
     `;
 
   body.innerHTML = `
-    <div class="stack-sm">
-      <div class="card-subtitle" style="font-weight:700; color:var(--black);">Peran Aktif di Perangkat Ini (${escapeHtml(activeMember?.name || '-')})</div>
-      ${state.members
-        .map((m) => {
-          const isCurrent = m.id === state.activeUserId;
-          const leader = isLeader(m.id);
-          return `
-            <button type="button" class="role-select-item ${isCurrent ? 'active' : ''}" data-switch-user="${m.id}">
-              <span class="member-info">
-                <span class="member-avatar">${escapeHtml(getInitials(m.name))}</span>
-                <span>
-                  <strong style="display:block; font-size:0.9rem;">${escapeHtml(m.name)}</strong>
-                  <span class="muted" style="font-size:0.76rem;">${leader ? 'Ketua Kelompok' : 'Anggota Kelompok'} · ${escapeHtml(m.whatsapp)}</span>
-                </span>
-              </span>
-              ${isCurrent ? '<span class="chip chip-dark">Aktif</span>' : '<span class="chip chip-blue">Pilih</span>'}
-            </button>
-          `;
-        })
-        .join('')}
+    <div class="member-row">
+      <div class="member-info">
+        <span class="member-avatar">${escapeHtml(getInitials(activeMember?.name || 'U'))}</span>
+        <div>
+          <strong style="display:block; font-size:0.95rem;">${escapeHtml(activeMember?.name || '-')}</strong>
+          <span class="muted" style="font-size:0.78rem;">${isLeader(activeMember?.id) ? 'Ketua Kelompok' : 'Anggota Kelompok'} · ${escapeHtml(activeMember?.whatsapp || '-')}</span>
+        </div>
+      </div>
+      <span class="chip chip-blue">Aktif</span>
     </div>
 
     ${syncSectionHtml}
 
     <div class="btn-group" style="justify-content:space-between; padding-top:4px;">
-      <button type="button" id="replayIntroBtn" class="btn btn-outline btn-sm">Lihat Pengenalan</button>
-      <button type="button" id="modalResetDemoBtn" class="btn btn-danger btn-sm">${icon('refresh', 'icon-xs')} Reset Data Demo</button>
+      <button type="button" id="switchGroupAuthBtn" class="btn btn-outline btn-sm">${icon('users', 'icon-xs')} Gabung / Buat Kelompok</button>
+      <div class="btn-group">
+        <button type="button" id="replayIntroBtn" class="btn btn-outline btn-sm">Pengenalan</button>
+        <button type="button" id="logoutBtn" class="btn btn-danger btn-sm">Keluar</button>
+      </div>
     </div>
   `;
 
   openModal('profileModal');
-
-  body.querySelectorAll('[data-switch-user]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const nextId = btn.dataset.switchUser;
-      setDeviceActiveUser(nextId);
-      if (!isLeader(nextId) && uiState.activeTab === 'buat-proyek') {
-        uiState.activeTab = 'beranda';
-      }
-      closeModal('profileModal');
-      renderAll();
-      const chosen = getMemberById(nextId);
-      showToast(`Beralih ke akun ${chosen ? chosen.name : 'Anggota'}.`);
-    });
-  });
 
   body.querySelectorAll('[data-copy-url]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const url = btn.dataset.copyUrl;
       try {
         await navigator.clipboard.writeText(url);
-        showToast('Tautan disalin ke clipboard.');
+        showToast('Tautan undangan disalin ke clipboard.');
       } catch (_) {
         showToast(url);
       }
     });
+  });
+
+  document.getElementById('switchGroupAuthBtn').addEventListener('click', () => {
+    closeModal('profileModal');
+    showAuthScreen('join');
   });
 
   document.getElementById('replayIntroBtn').addEventListener('click', () => {
@@ -1676,7 +1795,7 @@ function openProfileModal() {
     startSplashAndOnboarding(true);
   });
 
-  document.getElementById('modalResetDemoBtn').addEventListener('click', resetDemo);
+  document.getElementById('logoutBtn').addEventListener('click', logoutUser);
 }
 
 /* =========================================================
@@ -1821,7 +1940,7 @@ function renderBeranda() {
     <section class="card card-accent">
       <div class="card-header" style="margin-bottom:10px;">
         <div>
-          <div class="card-subtitle">Status Kolaborasi Tim</div>
+          <div class="card-subtitle">Status Kolaborasi Tim · Kode: <strong>${escapeHtml(state.project.joinCode || '-')}</strong></div>
           <h2 class="card-title" style="font-size:1.16rem; margin-top:2px;">${escapeHtml(state.project.name)}</h2>
         </div>
         <span class="chip" style="background:rgba(255,255,255,0.18); color:#fff; border-color:rgba(255,255,255,0.28);">
@@ -2239,7 +2358,7 @@ function renderMyTaskCard(t) {
     const elapsed = Date.now() - (t.checkerAssignedAt || Date.now());
     bodyHtml += `
       <div class="notice-box">
-        <div>Sedang dicek oleh <strong>${escapeHtml(checker?.name || '-')}</strong> (${formatElapsed(elapsed)}).</div>
+        <div>${checker ? `Sedang dicek oleh <strong>${escapeHtml(checker.name)}</strong> (${formatElapsed(elapsed)}).` : 'Menunggu anggota lain bergabung untuk cek silang.'}</div>
         <div class="muted" style="margin-top:4px;">
           Bukti: <a class="inline-link" href="${escapeHtml(t.proofLink)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t.proofLink)}</a>
         </div>
@@ -3038,9 +3157,19 @@ document.addEventListener('DOMContentLoaded', async () => {
   renderMainContent();
   startSplashAndOnboarding(false);
 
+  document.getElementById('authForm')?.addEventListener('submit', handleAuthSubmit);
+
+  document.querySelectorAll('[data-auth-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => setAuthMode(btn.dataset.authMode));
+  });
+
+  document.getElementById('authJoinCodeInput')?.addEventListener('input', renderAuthGroupList);
+
   await loadStateFromSupabase();
-  renderAll();
-  subscribeSupabaseRealtime(true);
+  if (state) {
+    renderAll();
+    subscribeSupabaseRealtime(true);
+  }
   initServerSync();
 
   document.getElementById('splashContinueBtn').addEventListener('click', enterOnboarding);
